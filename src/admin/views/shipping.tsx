@@ -17,7 +17,7 @@ const LANES: { key: string; title: string; status: string; next?: OrderStatus; h
   { key: "confirm", title: "À confirmer", status: "pending", next: "confirmed", hint: "Appeler le client pour confirmer" },
   { key: "pack", title: "À préparer", status: "confirmed", next: "packed", hint: "Préparer le colis" },
   { key: "ship", title: "À expédier", status: "packed", next: "shipped", hint: "Remettre au transporteur" },
-  { key: "transit", title: "En transit", status: "shipped,out_for_delivery", next: "delivered", hint: "Paiement à encaisser" },
+  { key: "transit", title: "En transit", status: "shipped,in_transit,out_for_delivery", next: "delivered", hint: "Paiement à encaisser" },
 ];
 
 export function ShippingPage() {

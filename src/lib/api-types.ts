@@ -138,15 +138,8 @@ export interface SessionDTO {
   favorites: string[];
 }
 
-export type OrderStatus =
-  | "pending"
-  | "confirmed"
-  | "packed"
-  | "shipped"
-  | "out_for_delivery"
-  | "delivered"
-  | "cancelled"
-  | "returned";
+/** Internal fulfilment status — ids defined once in src/lib/domain.ts. */
+export type OrderStatus = import("./domain").OrderStatusId;
 
 /** Customer-facing simplification of OrderStatus. */
 export type OrderStage = "processing" | "shipped" | "delivered" | "cancelled";

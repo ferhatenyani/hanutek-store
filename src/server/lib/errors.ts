@@ -27,6 +27,10 @@ export type ErrorCode =
   | "PAYLOAD_TOO_LARGE"
   | "UNSUPPORTED_MEDIA"
   | "RATE_LIMITED"
+  /** An integration (Meta, ZR Express, encryption key, cron) is not configured yet. */
+  | "NOT_CONFIGURED"
+  /** An upstream API (Meta, ZR Express) failed or answered something unexpected. */
+  | "UPSTREAM_ERROR"
   | "INTERNAL";
 
 const STATUS: Record<ErrorCode, number> = {
@@ -53,6 +57,8 @@ const STATUS: Record<ErrorCode, number> = {
   PAYLOAD_TOO_LARGE: 413,
   UNSUPPORTED_MEDIA: 415,
   RATE_LIMITED: 429,
+  NOT_CONFIGURED: 409,
+  UPSTREAM_ERROR: 502,
   INTERNAL: 500,
 };
 

@@ -18,7 +18,13 @@ export type Permission =
   | "media:write"
   | "audit:read"
   | "users:manage_roles"
-  | "settings:manage";
+  | "settings:manage"
+  | "marketing:read"
+  | "marketing:write"
+  | "finance:read"
+  | "finance:write"
+  | "integrations:manage"
+  | "automation:manage";
 
 export interface AdminUser {
   id: string;

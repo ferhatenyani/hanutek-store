@@ -6,6 +6,13 @@ import { mergeGuestCart, type CartOwner } from "../services/cart";
 import type { AuditActor } from "../services/audit";
 import type { Ctx } from "./http";
 import { log } from "./logger";
+import { getDb, type Tx } from "../db/client";
+
+/** Runs a service call in one transaction (every finance / courier write is atomic with its audit row). */
+export async function inTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const db = await getDb();
+  return db.transaction(fn);
+}
 
 export const CATALOG_TAG = "catalog";
 

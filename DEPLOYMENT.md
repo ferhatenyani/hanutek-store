@@ -114,6 +114,14 @@ SEED_ADMIN_EMAIL=you@hanutek.dz
 SEED_ADMIN_PASSWORD=PICK_A_STRONG_PASSWORD
 
 LOG_LEVEL=info
+
+# Encryption key for integration credentials stored in the database (ZR Express API key, Meta tokens).
+# Generate once:  openssl rand -base64 32   — keep a copy in your password manager:
+# without it, saved credentials cannot be decrypted (they would have to be entered again).
+SECRETS_ENC_KEY=PASTE_32_BYTE_BASE64_KEY_HERE
+
+# Secret for the scheduled jobs endpoint (section 8b). Generate:  openssl rand -hex 32
+CRON_SECRET=PASTE_CRON_SECRET_HERE
 ```
 
 Then lock the file down:
@@ -221,6 +229,46 @@ Also copy `/var/backups/hanutek` and `/srv/hanutek/uploads` off the server regul
 Restore if needed: `sudo -u postgres pg_restore --clean -d hanutek /var/backups/hanutek/hanutek-YYYY-MM-DD.dump`
 
 ---
+
+## 8b. Scheduled jobs (courier status sync, later Meta sync)
+
+Jobs run through a protected HTTP endpoint; runs never overlap (a lease in PostgreSQL).
+Nothing runs until `CRON_SECRET` is set, and the ZR Express job does nothing until an admin
+has entered the ZR credentials in the console (Paramètres → Intégrations).
+
+```bash
+cat > /etc/systemd/system/hanutek-cron@.service <<'UNIT'
+[Unit]
+Description=hanutek scheduled job %i
+
+[Service]
+Type=oneshot
+User=hanutek
+EnvironmentFile=/srv/hanutek/app/.env
+ExecStart=/bin/sh -c 'curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/v1/internal/cron/%i'
+UNIT
+
+cat > /etc/systemd/system/hanutek-cron-zr-catalog.timer <<'UNIT'
+[Unit]
+Description=Refresh the ZR Express status catalogue daily
+
+[Timer]
+OnCalendar=*-*-* 04:15:00
+Persistent=true
+Unit=hanutek-cron@zr-catalog-sync.service
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now hanutek-cron-zr-catalog.timer
+systemctl list-timers | grep hanutek     # next run
+journalctl -u 'hanutek-cron@*' -n 20      # last results
+```
+
+Later milestones add more jobs (Meta sync, Conversions API retries) with the same pattern.
+On Vercel, declare the same paths as Vercel Cron jobs and set `CRON_SECRET` in the project settings.
 
 ## Updating the site later
 

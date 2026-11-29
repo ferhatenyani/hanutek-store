@@ -92,6 +92,8 @@ const CODE_MESSAGE: Record<string, string> = {
   EMAIL_TAKEN: "Un compte existe déjà avec cet e-mail.",
   PROMO_INVALID: "Ce code promo n’est pas valable.",
   INTERNAL: "Erreur du serveur. Réessayez dans un instant.",
+  NOT_CONFIGURED: "Cette intégration n’est pas encore configurée.",
+  UPSTREAM_ERROR: "Le service externe (Meta ou ZR Express) n’a pas répondu correctement. Réessayez plus tard.",
 };
 
 /** The server's CONFLICT messages (src/server) → French. */
@@ -106,6 +108,20 @@ const CONFLICT_MESSAGE: Record<string, string> = {
   "This product was changed by someone else. Reload to see the latest version.": "Ce produit a été modifié par quelqu’un d’autre. Rechargez pour voir la dernière version.",
   "Variant code already used on this product": "Ce code de variante existe déjà sur ce produit.",
   "You cannot disable or demote your own account": "Vous ne pouvez pas désactiver ni rétrograder votre propre compte.",
+  "Transfer already recorded": "Ce versement est déjà enregistré.",
+  "Ad account already registered": "Ce compte publicitaire est déjà enregistré.",
+  "This exchange rate was already corrected": "Ce taux de change a déjà été corrigé : corrigez la version la plus récente.",
+  "A live charge of this type already exists for this order": "Un frais de ce type est déjà enregistré pour cette commande : annulez-le avant d’en saisir un autre.",
+  "Allocation exceeds the unallocated amount of the transfer": "Le montant dépasse la part non affectée du versement.",
+  "Allocation already reversed": "Cette affectation a déjà été annulée.",
+  "Only delivered orders can receive a transfer allocation": "Seules les commandes livrées peuvent recevoir une affectation de versement.",
+  "This file was already imported": "Ce fichier a déjà été importé.",
+  "Already voided": "Cet élément a déjà été annulé.",
+  "A live interpretation already exists for this field": "Une interprétation est déjà enregistrée pour ce champ.",
+  "Value not present in the courier catalogue": "Cette valeur n’existe pas dans le catalogue de statuts du transporteur.",
+  "No courier catalogue yet": "Aucun catalogue de statuts : synchronisez d’abord le catalogue ZR Express.",
+  "Currency is not configured for this ad account": "La devise de ce compte publicitaire n’est pas configurée.",
+  "Currency does not match the ad account currency": "La devise ne correspond pas à celle du compte publicitaire.",
 };
 
 /** Zod/field codes → French. */
@@ -125,9 +141,32 @@ const FIELD_ERROR: Record<string, string> = {
   invalid_id: "identifiant invalide",
   invalid_number: "numéro de commande invalide",
   incorrect: "incorrect",
+  invalid_currency: "code devise ISO 4217 invalide (ex. USD, EUR)",
+  invalid_rate: "taux invalide (nombre positif)",
+  invalid_date: "date invalide (AAAA-MM-JJ)",
+  invalid_account: "identifiant de compte invalide (ex. act_123456789)",
+  invalid_amount: "montant invalide",
+  evidence_required: "justificatif obligatoire pour une valeur vérifiée",
+  not_in_catalog: "valeur absente du catalogue du transporteur",
 };
 
 const FIELD_NAME: Record<string, string> = {
+  currency: "Devise",
+  rateDzd: "Taux (DA)",
+  effectiveFrom: "Date d’effet",
+  validFrom: "Date d’effet",
+  metaAccountId: "Identifiant du compte",
+  amount: "Montant",
+  unitCost: "Coût d’achat",
+  packagingCost: "Emballage",
+  handlingCost: "Préparation",
+  evidenceRef: "Référence du justificatif",
+  evidenceType: "Type de justificatif",
+  transferDate: "Date du versement",
+  chargeType: "Type de frais",
+  apiKey: "Clé API",
+  tenantId: "Identifiant locataire (tenant)",
+  reason: "Motif",
   code: "Code",
   sku: "SKU",
   slug: "Identifiant d’URL",

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SORTS } from "./services/catalog";
+import { ORDER_STATUS_VALUES } from "@/lib/domain";
 
 /*
  * Request schemas. Every external input is parsed through one of these:
@@ -235,7 +236,7 @@ export const categorySchema = z.object({
   translations: z.object({ fr: categoryCopy, ar: categoryCopy.optional() }),
 });
 
-const orderStatus = z.enum(["pending", "confirmed", "packed", "shipped", "out_for_delivery", "delivered", "cancelled", "returned"]);
+const orderStatus = z.enum(ORDER_STATUS_VALUES);
 export const adminOrderQuery = z.object({
   /** one status, or several comma separated */
   status: z

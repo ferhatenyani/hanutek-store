@@ -102,8 +102,8 @@ export async function analytics(days: number, opts: { includeActivity?: boolean 
       from audit_logs a left join users u on u.id = a.actor_id order by a.created_at desc limit 8`),
     rows<{ inTransit: number; inTransitOrders: number; toFulfil: number }>(sql`
       select
-        coalesce(sum(total) filter (where status in ('shipped','out_for_delivery')), 0)::int as "inTransit",
-        count(*) filter (where status in ('shipped','out_for_delivery'))::int as "inTransitOrders",
+        coalesce(sum(total) filter (where status in ('shipped','in_transit','out_for_delivery')), 0)::int as "inTransit",
+        count(*) filter (where status in ('shipped','in_transit','out_for_delivery'))::int as "inTransitOrders",
         count(*) filter (where status in ('pending','confirmed','packed'))::int as "toFulfil"
       from orders`),
   ]);

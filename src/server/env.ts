@@ -43,6 +43,22 @@ const schema = z.object({
   MEDIA_PUBLIC_URL: z.string().url().optional(),
 
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+
+  /**
+   * Integration secrets (Meta tokens, ZR Express API key) are encrypted at rest
+   * with this key: 32 random bytes, base64. Optional previous key for rotation
+   * (decrypt-only). Required in production as soon as a credential is saved
+   * (checked lazily by lib/secrets.ts so deployments without integrations keep working).
+   */
+  SECRETS_ENC_KEY: z.string().optional(),
+  SECRETS_ENC_KEY_PREVIOUS: z.string().optional(),
+  /** Bearer secret for /api/v1/internal/cron/* (systemd timer / Vercel Cron). Cron is disabled when unset. */
+  CRON_SECRET: z.string().min(32).optional(),
+  /** Meta app (Marketing API / CAPI). Placeholders until the business provides them. */
+  META_APP_ID: z.string().optional(),
+  META_APP_SECRET: z.string().optional(),
+  /** Pinned Graph API version; re-verify against Meta's changelog when upgrading (M3). */
+  META_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).default("v24.0"),
 });
 
 export type Env = z.infer<typeof schema>;

@@ -12,7 +12,7 @@ import { Badge, Button, Card, CardHeader, Details, ErrorState, Field, Input, Mon
 import { Dialog, Menu, Select, useToast } from "../ui/overlay";
 import { useSession } from "../shell/session";
 
-const DESTRUCTIVE: OrderStatus[] = ["cancelled", "returned"];
+const DESTRUCTIVE: OrderStatus[] = ["cancelled", "return_in_progress", "returned"];
 
 export function OrderDetailPage({ number }: { number: string }) {
   const { can } = useSession();
