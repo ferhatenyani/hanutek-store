@@ -10,8 +10,8 @@
 | 0 | Codebase audit and architecture | Opus | ✅ Approved (Rev 3, 2026-11-29) |
 | 1 | Database and backend architecture | Opus | ✅ Done (2026-11-29), see §M1 |
 | 2 | Meta Pixel and Conversions API | Opus | ✅ Done (2026-11-29), see §M2 |
-| 3 | Meta Marketing API integration (+ ZR Express read-only adapter, §C.2) | Opus | ⏭ Next |
-| 4 | Financial and profitability engine | Opus | Not started |
+| 3 | Meta Marketing API integration (+ ZR Express read-only adapter, §C.2) | Opus | ✅ Done (2026-11-29), see §M3 |
+| 4 | Financial and profitability engine | Opus | ⏭ Next |
 | 5 | Deterministic intelligence engine | Opus | Not started |
 | 6 | Admin dashboard and intelligence interface | Sonnet | Not started |
 | 7 | Responsive UI/UX and refinement | Sonnet | Not started |
@@ -31,7 +31,7 @@
   - No manual "refused".
   - Admin-only access.
 
-**Next step:** Milestone 3 (Meta Marketing API + ZR parcel polling), same model (Opus). The owner authorised running M2 → M5 back to back on Opus, with a commit per milestone and a stop after M5 for the model switch.
+**Next step:** Milestone 4 (Financial and profitability engine), same model (Opus). The owner authorised running M2 → M5 back to back on Opus, with a commit per milestone and a stop after M5 for the model switch.
 
 ### Ground rules (apply to every milestone)
 
@@ -820,15 +820,114 @@ Unchanged from Rev 2:
 
 ---
 
-## M3 plan (Meta Marketing API + ZR parcel polling)
+## M3 — Meta Marketing API + ZR parcel polling (done 2026-11-29)
 
-1. **Graph client:** `graphGet` with paging (`paging.next` / cursors), rate-limit parsing (`X-Business-Use-Case-Usage`, `X-Ad-Account-Usage`), throttling backoff, the error taxonomy (`sync_errors.category`), and zod-validated responses.
-2. **System User token:** encrypted (`meta` / `system_user_token`), write-only. Validation uses `debug_token` when `META_APP_ID` / `META_APP_SECRET` are set, otherwise `/me` + `/me/permissions`. Scopes and expiry are stored as metadata.
-3. **Ad accounts:** `GET act_<id>` and `/me/adaccounts` feed name, Meta-reported currency, timezone and status. A mismatch with the configured currency is flagged and **never overridden**.
-4. **Entities:** campaigns, ad sets, ads and creatives (fields-limited, paged), upserted with raw data, `first_seen_at` and `last_synced_at`.
-5. **Insights:** `level=ad`, `time_increment=1`, configurable attribution windows. Ranges above about 30 days use an **async report** (POST then poll `async_status` then read). Rows go to `meta_insights_daily` (upsert) plus `meta_insight_snapshots` (append-only per sync run). Denormalised purchase / ATC / IC / VC / LPV counts come from `actions`. **Meta-attributed purchases are kept separate from backend orders.**
-6. **Breakdowns** (age/gender, platform/position, device, region) run as separate jobs.
-7. **Rolling re-sync** of the last `resyncDays` (default 7) days daily, plus a weekly 28-day re-sync. **Freshness** per account and scope comes from `sync_runs`.
-8. **ZR Express parcel polling** (planned in §C.2): open orders with a ZR tracking number, then `GET /parcels/{tracking}`, then `state-history` when the state changed, then `ingestCourierEvent`. **Payments:** `supplier-payment/search` is stored raw into `courier_transfers` (`source=api`, `pending_verification`) and never auto-allocated.
-9. **Admin API:** Meta token settings, manual sync, sync runs and freshness, entities, insights (read-only). Jobs: `meta-sync`, `meta-resync`, `meta-breakdowns`, `zr-parcel-sync`, `zr-payment-sync`.
-10. **Tests** with mocked Graph and ZR (paging, throttling, async report, token errors, currency mismatch, snapshot history, parcel polling idempotency). **Live sync will not be claimed.**
+### M3.1 What was built
+
+**Marketing API client** (`src/server/meta/client.ts`, read-only)
+- The token goes in the Authorization header, with `appsecret_proof` when `META_APP_SECRET` is set.
+- Paging uses **cursors only**. The client never follows `paging.next`, which can embed a token.
+- **Usage headers** (`X-Business-Use-Case-Usage`, `X-Ad-Account-Usage`, `X-App-Usage`) are parsed. At 90 % or more (configurable) the sync stops with status **`partial`** and a `rate_limit` error, before Meta blocks the account.
+- Transient and throttling errors are retried with backoff (honouring Meta's regain time, capped). Every response is zod-validated.
+- **Error taxonomy** (`categorize`): `auth` (190/102/401), `permission` (10, 200–299, 403), `rate_limit` (4/17/32/613/80000–80014/429), `validation` (100), `upstream` (5xx, 1/2), `unknown`. The category and `fbtrace_id` are stored in `sync_errors`.
+
+**Token** (`PUT/DELETE /admin/integrations/meta/token`, `integrations:manage`)
+- A Business Manager System User token, validated with `GET /me` + `/me/permissions`.
+- **`ads_read` is required.** `ads_management` is not requested, since nothing is written at Meta.
+- It is stored encrypted (`meta` / `system_user_token`), with its scopes, the Meta user id and the check date as metadata. It is never returned.
+
+**Sync** (`src/server/meta/sync.ts`)
+
+| Step | What happens |
+|---|---|
+| Accounts (`syncAccounts`) | Name, **Meta-reported currency**, timezone and status. The admin-configured currency is **never overwritten**, and a mismatch is returned (`currencyMismatch`) and flagged in `GET /admin/finance/ad-accounts`. |
+| `discoverAdAccounts` | `/me/adaccounts`, so the admin can register the right account. |
+| Entities | Campaigns, ad sets, ads and creatives, upserted with raw data. **Budgets are converted from Meta's minor units** (`"5000"` = 50.00 USD; zero-decimal currencies kept as-is). Creatives get a `spec_digest` of `object_story_spec` to detect creative changes. |
+| Insights | `level=ad`, `time_increment=1`, the configured attribution windows (stored as `attribution_setting`, e.g. `7d_click,1d_view`). Ranges above 31 days use an **async report** (POST, poll `async_status`, read). Upserted per ad and day. **Every sync also appends `meta_insight_snapshots`**, a history of what Meta reported at each sync (Meta revises recent days). |
+| Breakdowns | `age,gender`, `publisher_platform,platform_position`, `device_platform`, `region`, stored in `meta_insights_breakdowns`. |
+| Default range | The last `resyncDays` (7) days in the **account's timezone**. `meta-resync` covers 28 days. |
+
+- **Overlapping action types** (`omni_purchase` / `purchase` / `offsite_conversion.fb_pixel_purchase`, and the same for ATC/IC/VC/LPV) are picked **once** by priority, so nothing is double counted.
+- Spend and values are exact `numeric(16,4)` strings in the **account currency**.
+- **Freshness** (`freshness()`): the last successful run per (provider, scope), its age in hours, and a `stale` flag (> 26 h). Exposed by `GET /admin/marketing/sync-runs` together with the run history.
+
+**Meta-attributed reporting** (`GET /admin/marketing/insights?level=account|campaign|adset|ad&from&to`)
+- Sums plus ratios derived from the sums (CTR, link CTR, CPC, CPM, `cpaMeta`, `roasMeta`, funnel rates). A division by 0 gives `null`, never 0 or Infinity.
+- The response is labelled `basis: "meta_attributed"`, so these are **never** backend orders or profitability.
+- Reach and frequency are not summed across days.
+
+**ZR Express polling** (`src/server/courier/zr/sync.ts`, read-only, dormant without credentials)
+- **Parcels (`zr-parcel-sync`):**
+  - Covers open orders with a tracking number whose carrier is ZR (`courier_provider = zr_express` or carrier name starting with "ZR"), in statuses packed through return-in-progress, plus delivered orders for 45 days (late returns).
+  - Calls `GET /parcels/{tracking}`, then `GET /parcels/{id}/state-history` **only when the state changed**.
+  - Each history entry becomes **one raw courier event** (idempotent on the history id), applied through the M1 mapping and safety rules.
+  - A **return parcel** (`returnParcelId`, `isReturn = true`) is followed and linked to the same order.
+- **Payments (`zr-payment-sync`):**
+  - `supplier-payment/search` results are stored as `courier_transfers` with `source = api`, **`pending_verification`**, the raw payload, and the raw status (e.g. `credited`).
+  - Amounts are rounded to whole dinars. Zero or empty payments are skipped.
+  - They are **never allocated automatically**, and undocumented fields (`labelingAmount`, `storage`, …) are kept raw and not booked.
+
+**Jobs** (`src/server/jobs/registry.ts`; every one is `skipped` until configured): `capi-dispatch`, `meta-sync`, `meta-resync`, `meta-breakdowns`, `zr-catalog-sync`, `zr-parcel-sync`, `zr-payment-sync`. The systemd timers for all of them are in `DEPLOYMENT.md` §8b.
+
+**Admin API**
+
+| Route | Permission |
+|---|---|
+| `PUT/DELETE /admin/integrations/meta/token` | `integrations:manage` |
+| `GET /admin/marketing/ad-accounts/discover` | `integrations:manage` |
+| `POST /admin/marketing/sync` (`scope` accounts / entities / insights / breakdowns / all, optional account and range ≤ 400 days; same lease as the cron) | `marketing:write` |
+| `GET /admin/marketing/sync-runs` | `marketing:read` |
+| `GET /admin/marketing/entities?level=` | `marketing:read` |
+| `GET /admin/marketing/insights` | `marketing:read` |
+| `POST /admin/courier/parcels/sync` | `integrations:manage` |
+| `POST /admin/courier/payments/sync` | `finance:write` |
+
+### M3.2 Decisions
+
+1. **Read-only at Meta.** Only `ads_read` is needed. `ads_management` will only be requested if the owner wants the manual pause/resume buttons in M6.
+2. **Meta-attributed values stay separate.** Purchases and values from insights are stored as Meta reported them and never mixed with backend orders.
+3. **Polling is the source of truth** for ZR states. The webhook stays disabled (§C.2).
+4. **The ZR return parcel is linked through `returnParcelId`.** This follows the OpenAPI schema and the EL reference observations. It must be **confirmed on the hanutek account** once credentials exist.
+
+### M3.3 Tests
+
+- `tests/meta-sync.test.ts`, **14 tests**:
+  - usage-header parsing, error taxonomy, minor-unit budgets, exact decimals, no double counting of action types, derived metrics without division by zero;
+  - token validation (`ads_read` required, write-only);
+  - Meta-reported vs configured currency (never overwritten, mismatch flagged);
+  - entities with cursor paging (never the `next` URL);
+  - insights upsert plus append-only snapshots across a revision;
+  - async report;
+  - throttling → `partial` plus `rate_limit`, and auth error → `failed` with `fbtrace`;
+  - Meta-attributed insights API and freshness;
+  - ZR jobs skipped while unconfigured;
+  - ZR parcel polling (history ingested once, delivered → awaiting transfer, return parcel → returned + reason `unreachable`, re-poll adds nothing);
+  - ZR payments stored raw, `pending_verification`, never allocated.
+- Full suite: **159 / 159 passing**. `tsc` is clean, `eslint` has 0 errors.
+- **Live Meta and ZR synchronisation: NOT validated** (mocked HTTP only).
+
+### M3.4 Known limitations
+
+- `META_GRAPH_VERSION` is pinned to `v24.0`. Check it against Meta's changelog when credentials are added. If it has been retired, set the env variable to a current version; no code change is needed.
+- Insight dates are calendar days in the **ad account's timezone**. If that differs from Africa/Algiers, cross-source daily joins are approximate, and the finance engine (M4) flags it.
+- Breakdowns are not snapshotted (only the main daily insights are). That is enough for the M5 comparisons.
+- No admin UI yet (M6).
+
+---
+
+## M4 plan (Financial and profitability engine)
+
+1. **A pure engine** `src/server/finance/engine/` (`finance-1.0.0`): `(dataset, config) → result + French calculation trace`. No DB access and no clock.
+2. **Loader** `finance/loaders.ts`. The cohort is orders **placed** in the period (Africa/Algiers days). It loads lines, frozen costs, overrides, courier charges, allocations, reached statuses, backend attribution, the fee schedule, insights spend with per-account currency history and FX rows, and expenses.
+3. **Order economics:**
+   - **Delivered:** revenue = product amount. Costs = frozen costs (or overrides) + actual courier charges + an **unexplained transfer shortfall** on closed settlements.
+   - **RTO:** no revenue. Costs = RTO fee (actual → expected → missing) + packaging + handling. Product cost goes back to stock unless overridden.
+   - **Cancelled before shipping:** 0.
+   - **Open:** pipeline only.
+4. **Metrics:** submitted / confirmed / delivered / RTO counts; delivery and RTO rates with cohort maturity; submitted CPA and delivered CPA; break-even CPA (per submitted and per delivered order); break-even ROAS (backend revenue and Meta value); contribution and margin; breakdowns by product, order, campaign, ad set, ad ("non attribué" bucket) and day.
+5. **Ad spend:** converted to DZD only with manual per-account rates. Missing → **incomplete**, with the uncovered days and amounts listed. The ad-account vs Algiers timezone difference is flagged.
+6. **Net profit only through the explicit button:**
+   - `POST /admin/finance/profit-runs {from, to}` freezes the canonical dataset (gzip + sha256) into `report_snapshots`, computes the result including net profit, and stores a `profit_run`.
+   - `POST …/[id]/verify` recomputes from the frozen snapshot and must reproduce `outputs_hash`.
+   - `GET /admin/finance/summary` (live) **never** includes net profit.
+7. **Tests:** golden figures, double-count rules, RTO missing ≠ 0, missing FX / costs → incomplete, cohort maturity, attribution breakdowns, reproducibility (same inputs → same hash; new data after a run never changes it).

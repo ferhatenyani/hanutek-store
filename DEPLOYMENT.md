@@ -248,24 +248,48 @@ EnvironmentFile=/srv/hanutek/app/.env
 ExecStart=/bin/sh -c 'curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3000/api/v1/internal/cron/%i'
 UNIT
 
-cat > /etc/systemd/system/hanutek-cron-zr-catalog.timer <<'UNIT'
+# one timer per job: name + systemd OnCalendar schedule
+for job in \
+  "capi-dispatch|*:0/5" \
+  "meta-sync|hourly" \
+  "meta-resync|*-*-* 03:30:00" \
+  "meta-breakdowns|*-*-* 04:00:00" \
+  "zr-catalog-sync|*-*-* 04:15:00" \
+  "zr-parcel-sync|*:0/30" \
+  "zr-payment-sync|*-*-* 05:00:00"; do
+  name="${job%%|*}"; when="${job#*|}"
+  cat > /etc/systemd/system/hanutek-cron-$name.timer <<UNIT
 [Unit]
-Description=Refresh the ZR Express status catalogue daily
+Description=hanutek job $name
 
 [Timer]
-OnCalendar=*-*-* 04:15:00
+OnCalendar=$when
 Persistent=true
-Unit=hanutek-cron@zr-catalog-sync.service
+Unit=hanutek-cron@$name.service
 
 [Install]
 WantedBy=timers.target
 UNIT
+  systemctl enable hanutek-cron-$name.timer
+done
 
 systemctl daemon-reload
-systemctl enable --now hanutek-cron-zr-catalog.timer
-systemctl list-timers | grep hanutek     # next run
+systemctl start 'hanutek-cron-*.timer'
+systemctl list-timers | grep hanutek     # next runs
 journalctl -u 'hanutek-cron@*' -n 20      # last results
 ```
+
+| Job | Does | Until configured |
+|---|---|---|
+| `capi-dispatch` | Delivers / retries Conversions API events | skipped (CAPI off) |
+| `meta-sync` | Ad accounts, campaigns/ad sets/ads/creatives, last 7 days of insights | skipped (no Meta token) |
+| `meta-resync` | Re-reads the last 28 days (Meta revises recent days) | skipped |
+| `meta-breakdowns` | Age/gender, placement, device, region breakdowns | skipped |
+| `zr-catalog-sync` | Refreshes the ZR status catalogue of your account | skipped (no ZR credentials) |
+| `zr-parcel-sync` | Polls open ZR orders and applies mapped statuses | skipped |
+| `zr-payment-sync` | Stores ZR supplier payments as transfers "à vérifier" (never auto-allocated) | skipped |
+
+All of them are read-only towards Meta and ZR Express.
 
 Later milestones add more jobs (Meta sync, Conversions API retries) with the same pattern.
 On Vercel, declare the same paths as Vercel Cron jobs and set `CRON_SECRET` in the project settings.

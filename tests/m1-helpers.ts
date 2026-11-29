@@ -70,7 +70,7 @@ export function zrWorkflowFixture() {
 }
 
 /** A fetch mock routing by "METHOD path" (path after the base URL). Records requests. */
-export function mockFetch(routes: Record<string, (body: unknown) => { status?: number; json?: unknown; headers?: Record<string, string> }>) {
+export function mockFetch(routes: Record<string, (body: unknown, url: URL) => { status?: number; json?: unknown; headers?: Record<string, string> }>) {
   const calls: { method: string; url: string; headers: Record<string, string>; body: unknown }[] = [];
   const impl = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -80,7 +80,7 @@ export function mockFetch(routes: Record<string, (body: unknown) => { status?: n
     const p = new URL(url).pathname.replace(/^\/api\/v1/, "");
     const handler = routes[`${method} ${p}`];
     if (!handler) return new Response("not found", { status: 404 });
-    const out = handler(body);
+    const out = handler(body, new URL(url));
     return new Response(out.json === undefined ? "" : JSON.stringify(out.json), { status: out.status ?? 200, headers: { "content-type": "application/json", ...(out.headers ?? {}) } });
   }) as typeof fetch;
   return { fetch: impl, calls };
