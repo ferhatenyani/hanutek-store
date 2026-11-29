@@ -28,6 +28,9 @@ import { likeEscape } from "./catalog";
 import { snapshotOrderCosts } from "../finance/costs";
 import { refreshSettlementStatus } from "../finance/settlement";
 import { ORDER_STATUS, PAYMENT_STATUS } from "@/admin/lib/labels-fr";
+import { recordLifecycleEvent, recordOrderTracking } from "../meta/capi/outbox";
+import type { TrackingContext } from "../meta/tracking-context";
+import { purchaseEventId } from "@/lib/tracking-shared";
 import type {
   Locale,
   OrderDTO,
@@ -174,7 +177,7 @@ async function uniqueOrderNumber(tx: Tx): Promise<string> {
   throw new AppError("INTERNAL", "Could not allocate an order number");
 }
 
-export async function placeOrder(owner: CartOwner, input: PlaceOrderInput): Promise<PlaceOrderResultDTO> {
+export async function placeOrder(owner: CartOwner, input: PlaceOrderInput, tracking?: TrackingContext): Promise<PlaceOrderResultDTO> {
   const db = await getDb();
   const scope = owner.userId ? `u:${owner.userId}` : owner.guestToken ? `g:${sha256(owner.guestToken)}` : null;
   if (!scope) throw new AppError("CART_EMPTY", "Your cart is empty");
@@ -183,7 +186,7 @@ export async function placeOrder(owner: CartOwner, input: PlaceOrderInput): Prom
 
   // Idempotent replay: the same submit (network retry / double click) returns the original order.
   const [prior] = await db.select().from(orders).where(eq(orders.idempotencyKey, idemKey));
-  if (prior) return { order: await toOrderDTO(db, prior), accessKey: prior.userId ? null : guestAccessKey(prior.id) };
+  if (prior) return { order: await toOrderDTO(db, prior), accessKey: prior.userId ? null : guestAccessKey(prior.id), metaEventId: purchaseEventId(prior.number) };
 
   const result = await db.transaction(async (tx) => {
     // Serialize concurrent submits of the same cart (double click from two tabs).
@@ -311,6 +314,8 @@ export async function placeOrder(owner: CartOwner, input: PlaceOrderInput): Prom
     }
 
     await tx.insert(orderEvents).values({ orderId: order.id, status: "pending" });
+    // backend attribution + Purchase (= submitted COD order) — first creation only, never on replay
+    await recordOrderTracking(tx, order.id, tracking, owner.userId ?? null);
     await clearCart(tx, cart.id);
 
     if (owner.userId && input.saveAddress) {
@@ -334,7 +339,7 @@ export async function placeOrder(owner: CartOwner, input: PlaceOrderInput): Prom
   });
 
   log.info("order_placed", { orderNumber: result.number, userId: owner.userId, total: result.total });
-  return { order: await toOrderDTO(db, result), accessKey: result.userId ? null : guestAccessKey(result.id) };
+  return { order: await toOrderDTO(db, result), accessKey: result.userId ? null : guestAccessKey(result.id), metaEventId: purchaseEventId(result.number) };
 }
 
 // ------------------------------------------------------------ reads
@@ -464,6 +469,8 @@ export async function applyTransition(
   if (to === "confirmed") await snapshotOrderCosts(tx, o.id, "confirmed", now);
   if (to === "delivered" || o.status === "delivered") updated.settlementStatus = await refreshSettlementStatus(tx, o.id);
   await tx.insert(orderEvents).values({ orderId: o.id, status: to, note: opts.note ?? null, actorId: opts.actorId ?? null });
+  // optional custom CAPI events (off by default); never a second Purchase
+  await recordLifecycleEvent(tx, o.id, to);
   return updated;
 }
 

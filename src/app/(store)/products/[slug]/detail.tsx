@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { trackViewContent } from "@/lib/tracking";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Banknote, ChevronDown, ChevronLeft, ShoppingBag, Zap } from "lucide-react";
@@ -62,7 +63,7 @@ function Accordion({
 export function ProductDetail({ product, related }: { product: ProductDTO; related: ProductDTO[] }) {
   const { t, m, price: fmt, locale } = useI18n();
   const router = useRouter();
-  const { addToCart } = useStore();
+  const { addToCart, ready } = useStore();
   const toast = useToast();
   const catLabel = useCategoryLabel(locale, m.categories);
   const [variantId, setVariantId] = useState((product.variants.find((v) => v.inStock) ?? product.variants[0])?.id);
@@ -71,6 +72,10 @@ export function ProductDetail({ product, related }: { product: ProductDTO; relat
 
   const catName = catLabel(product.category);
   const variant = product.variants.find((v) => v.id === variantId) ?? product.variants[0];
+  // ViewContent once per product (consent-gated inside trackViewContent)
+  useEffect(() => {
+    if (ready) trackViewContent({ slug: product.slug, price: product.variants[0]?.price ?? 0 });
+  }, [ready, product.slug]); // eslint-disable-line react-hooks/exhaustive-deps
   const price = variant?.price ?? product.price;
   const compareAt = variant?.compareAt ?? undefined;
   const onSale = compareAt != null && compareAt > price;

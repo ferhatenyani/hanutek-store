@@ -399,6 +399,14 @@ export const fr = {
     interior: { name: "Intérieur & organisation", short: "Intérieur", tagline: "Un habitacle à votre image." },
     care: { name: "Entretien & lavage", short: "Entretien", tagline: "Une voiture toujours nette." },
   },
+  consent: {
+    title: "Cookies de mesure publicitaire",
+    body: "Avec votre accord, nous utilisons les cookies de Meta (Facebook, Instagram) pour savoir quelles publicités vous ont amené ici. Sans accord, rien n’est envoyé à Meta.",
+    accept: "Accepter",
+    refuse: "Refuser",
+    manage: "Gérer les cookies",
+    region: "Choix des cookies",
+  },
   reviews: {
     title: "Avis clients",
     empty: "Aucun avis pour le moment.",

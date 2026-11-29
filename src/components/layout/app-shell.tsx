@@ -11,6 +11,7 @@ import { Footer } from "./footer";
 import { DockNav } from "./dock-nav";
 import { CartSheet } from "./cart-sheet";
 import { NavigationTracker } from "@/components/product-morph";
+import { MetaTracking } from "@/components/meta-tracking";
 
 interface SheetUI {
   cartOpen: boolean;
@@ -45,6 +46,8 @@ function Shell({ children }: { children: ReactNode }) {
         <DockNav />
       </div>
       <CartSheet open={cartOpen} onClose={() => setCartOpen(false)} />
+      {/* consent banner + Pixel; renders nothing until Meta tracking is configured */}
+      <MetaTracking />
       {/* last in the tree: its layout effect runs after Next's scroll handling */}
       <NavigationTracker />
     </SheetUIContext.Provider>

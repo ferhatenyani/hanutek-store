@@ -36,8 +36,16 @@ export const SETTINGS_SCHEMA = {
     attributionWindows: z.array(z.enum(["1d_click", "7d_click", "28d_click", "1d_view", "7d_view"])).min(1).default(["7d_click", "1d_view"]),
     resyncDays: z.number().int().min(1).max(28).default(7),
     reportingTimezone: z.string().trim().default("Africa/Algiers"),
+    /** Browser Pixel (loaded only after the visitor's consent). */
+    pixelEnabled: z.boolean().default(false),
+    /** Server-side Conversions API (needs the CAPI access token). */
     capiEnabled: z.boolean().default(false),
-    testEventCode: z.string().trim().max(40).optional(),
+    /** Events Manager "Test events" code — events sent with it do not count in reporting. */
+    testEventCode: z.string().trim().regex(/^[A-Za-z0-9]{0,40}$/, "invalid_code").optional(),
+    /** Optional custom events after the Purchase (never named Purchase). Off by default. */
+    lifecycleEvents: z.boolean().default(false),
+    /** Customer-information keys sent (hashed) to the Conversions API — data minimisation. */
+    matchKeys: z.array(z.enum(["em", "ph", "fn", "ln", "ct", "zp", "country", "external_id"])).default(["em", "ph", "fn", "ln", "ct", "zp", "country", "external_id"]),
   }),
 } satisfies Record<IntegrationProvider, z.ZodType>;
 

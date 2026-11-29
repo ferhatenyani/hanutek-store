@@ -7,6 +7,7 @@ import { useStore } from "@/lib/store";
 import { api } from "@/lib/api";
 import { tr, useCategoryList } from "@/lib/catalog-client";
 import { useI18n } from "@/i18n";
+import { ManageCookiesButton } from "@/components/meta-tracking";
 import { useToast } from "@/components/ui/toast";
 import { useSheetUI } from "./app-shell";
 import { LocaleToggle } from "./header";
@@ -182,6 +183,7 @@ export function Footer() {
                 {l}
               </button>
             ))}
+            <ManageCookiesButton className="cursor-pointer text-background/60 transition-colors duration-150 hover:text-volt" />
           </nav>
           <div className="flex flex-col items-start justify-between gap-3 text-xs text-background/60 sm:flex-row sm:items-center">
             <p>{f.copyright.replace("{year}", year)}</p>

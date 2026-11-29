@@ -9,8 +9,8 @@
 |---|---|---|---|
 | 0 | Codebase audit and architecture | Opus | ✅ Approved (Rev 3, 2026-11-29) |
 | 1 | Database and backend architecture | Opus | ✅ Done (2026-11-29), see §M1 |
-| 2 | Meta Pixel and Conversions API | Opus | ⏭ Next |
-| 3 | Meta Marketing API integration (+ ZR Express read-only adapter, §C.2) | Opus | Not started |
+| 2 | Meta Pixel and Conversions API | Opus | ✅ Done (2026-11-29), see §M2 |
+| 3 | Meta Marketing API integration (+ ZR Express read-only adapter, §C.2) | Opus | ⏭ Next |
 | 4 | Financial and profitability engine | Opus | Not started |
 | 5 | Deterministic intelligence engine | Opus | Not started |
 | 6 | Admin dashboard and intelligence interface | Sonnet | Not started |
@@ -31,7 +31,7 @@
   - No manual "refused".
   - Admin-only access.
 
-**Next step:** Milestone 2 (Meta Pixel and Conversions API), same model (Opus).
+**Next step:** Milestone 3 (Meta Marketing API + ZR parcel polling), same model (Opus). The owner authorised running M2 → M5 back to back on Opus, with a commit per milestone and a stop after M5 for the model switch.
 
 ### Ground rules (apply to every milestone)
 
@@ -709,18 +709,126 @@ Unchanged from Rev 2:
 
 ---
 
-## M2 plan (Meta Pixel and Conversions API)
+## M2 — Meta Pixel and Conversions API (done 2026-11-29)
 
-1. **Consent:** a storefront banner (fr/ar, matching the existing store i18n) that stores the choice in a first-party cookie, plus `order_attributions.consent_marketing`. The Pixel loads only after consent.
-2. **CSP:** add `connect.facebook.net` (script) and `www.facebook.com` (img/connect) to the storefront only, through `next.config.ts`.
-3. **Pixel:** loaded with `next/script` (read the bundled docs first) when a Pixel id is configured and consent was given. It fires PageView, ViewContent, AddToCart and InitiateCheckout, and Purchase after `POST /orders`, each with an `eventID`.
-4. **Attribution capture:** UTM, `fbclid`, `_fbp` and `_fbc` on landing (first-party cookie), written to `order_attributions` in the `placeOrder` transaction. Ad, ad set and campaign ids are resolved from `utm_*` when the Meta URL parameters are used.
-5. **CAPI outbox:**
-   - Purchase is inserted into `capi_events` **inside `placeOrder`** on first creation only (`event_id = purchase_<order.id>`, `unique(order_id, event_name)`).
-   - AddToCart is queued from the cart route with the browser's `x-event-id`.
-   - PageView, ViewContent and InitiateCheckout come through `/api/v1/track`, which is rate-limited, size-capped and re-derives values from the DB.
-6. **user_data:** normalisation and SHA-256 (em, ph → `213…`, fn, ln, ct, st, country `dz`, external_id). IP, user agent, `fbp` and `fbc` are sent unhashed. Nothing is sent without consent.
-7. **Dispatcher:** an `after()` first attempt, then the `capi-dispatch` cron job (backoff, dead-letter, batch ≤ 1000, `test_event_code`). Meta's response is stored per attempt. The CAPI token is encrypted in `integration_secrets` (meta / `capi_token`).
-8. **Lifecycle custom events:** optional and **off by default**, never named Purchase.
-9. **Diagnostics API** (counts by status, last errors, dedup check). The French admin UI comes in M6.
-10. **Tests:** dedup (a replayed checkout makes no second Purchase), hashing vectors, consent-off path, retry and dead-letter, beacon validation and limits, CSP headers. **Live Meta delivery will not be claimed** (mocked Graph only).
+### M2.1 What was built
+
+**Consent (Law 18-07)**
+- First-party cookie `hk_consent` = `granted` | `denied`, kept 6 months.
+- The banner (`src/components/meta-tracking.tsx`) appears **only once Meta tracking is configured** in the admin, so with no configuration the storefront looks exactly as before.
+- Banner text is in fr/ar through the store's existing i18n (`messages.consent`), and a "Gérer les cookies" link is added to the footer.
+- **Without consent nothing reaches Meta**: no Pixel script, no beacon, and no CAPI payload. A Purchase leaves a payload-less `skipped_no_consent` row so diagnostics can show the consent rate.
+- Refusing after accepting calls `fbq('consent','revoke')`, deletes `_fbp` / `_fbc`, and strips any stored `fbclid`.
+
+**Attribution (backend, separate from Meta's attribution)**
+- `utm_*` values from the landing are stored in the first-party cookie `hk_attr` (first and last touch, 30 days).
+- `fbclid` is stored **only after consent**. Before that it stays in this tab's `sessionStorage` only.
+- At checkout, `order_attributions` is written inside the `placeOrder` transaction. Campaign / ad set / ad ids are resolved from the recommended Meta URL parameters: `utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.id}}&utm_term={{adset.id}}&utm_content={{ad.id}}` (returned by `GET /admin/integrations/meta` as `urlParameters`).
+
+**Pixel**
+- Loaded with `next/script` from `connect.facebook.net`, only when `pixelEnabled` is on, a Pixel id is set and consent is granted.
+- `autoConfig=false`, so there are no automatic events and no form scraping.
+- Events:
+
+  | Event | Fired |
+  |---|---|
+  | PageView | per route |
+  | ViewContent | product page |
+  | AddToCart | after the cart write |
+  | InitiateCheckout | first focus in the checkout form |
+  | Purchase | after `POST /orders` |
+
+  Each event carries an `eventID`.
+
+**CSP:** `next.config.ts` builds two policies. Storefront pages add exactly `connect.facebook.net` (script) and `www.facebook.com` (img/connect). `/admin`, `/admin/*` and `/api/*` keep the strict same-origin policy, because later header rules override earlier ones (per the Next docs).
+
+**Conversions API**
+- **Dedup contract:** the browser and the server use the same id.
+  - `Purchase`: `purchase:<order number>`, deterministic and returned as `metaEventId` by `POST /orders`.
+  - `AddToCart`: the browser's uuid in the `x-event-id` header of `POST /cart/items`.
+  - PageView / ViewContent / InitiateCheckout: the browser's uuid in `POST /api/v1/track`.
+- **Purchase = submitted COD order.**
+  - It is queued in `capi_events` **inside the `placeOrder` transaction, on first creation only**. Idempotent replays return early and never reach it.
+  - `unique(order_id, event_name)` makes a second Purchase impossible (tested at DB level).
+  - `value` = product amount (subtotal − discount, DZD). The customer shipping fee is excluded (§0.0-4).
+- **COD lifecycle:** status changes never produce a Purchase. The optional custom events `OrderDelivered` / `OrderReturned` (`action_source: system_generated`) are **off by default** (`lifecycleEvents`), only for orders placed with consent, and limited to one per order.
+- **Server-derived values:** AddToCart uses the server cart's unit price × quantity. ViewContent uses the DB price by slug. InitiateCheckout uses the server cart. **Client-sent values are never accepted.** The beacon always answers 204, is rate-limited (`track:ip`, 600 / 10 min), capped at 2 KB, and validated with zod. A page URL is kept only if it is same-origin.
+- **user_data** (`src/server/meta/hashing.ts`):
+  - Meta normalisation, then SHA-256: `em`; `ph` (Algerian `0…` → `213…`); `fn` / `ln` (split from the contact name, punctuation removed, any script kept); `ct` (commune); `zp`; `country` (`dz`); `external_id` (`u:<user id>` or `ph:<phone>`).
+  - `client_ip_address` (only when a trusted proxy gives a real IP), `client_user_agent`, `fbp` and `fbc` are sent unhashed, as Meta requires.
+  - `fbc` is rebuilt from a consented `fbclid` when the `_fbc` cookie is missing.
+  - `matchKeys` (admin setting) allows sending fewer keys.
+  - The state `st` is not sent, because wilaya codes are not in Meta's expected format.
+- **Tracking never breaks a sale:** tracking writes run in a **SAVEPOINT** (`inSavepoint`), so a failure rolls back only the tracking rows and is logged. The checkout or status change still commits.
+- **Dispatcher** (`src/server/meta/capi/dispatch.ts`):
+  - Claims rows with `FOR UPDATE SKIP LOCKED` and a 10-minute claim lease, so the `after()` attempt and the cron never double-send.
+  - Batches ≤ 1000 per `test_event_code`. Retryable errors (network, 429, 5xx, Meta codes 1/2/4/17/32/102/190/341/368/613/80004) back off 1 min → 24 h.
+  - Dead-letters after 8 attempts.
+  - A non-retryable rejection of a batch is **retried event by event** to isolate the bad event.
+  - Events older than 7 days are dead-lettered unsent.
+  - Meta's response (`events_received`, `fbtrace_id`, error) is stored per row.
+  - First attempt: `after()` right after the `POST /orders`, `POST /cart/items` or `POST /track` response.
+  - Retries: job `capi-dispatch` (cron).
+- **Graph transport** (`src/server/meta/graph.ts`): Bearer header (never a token in the URL), `appsecret_proof` when `META_APP_SECRET` is set, timeout, redacted errors. M3 extends it.
+
+**Admin API**
+- `GET/PUT/DELETE /admin/integrations/meta` (`integrations:manage`): pixel id, `pixelEnabled`, `capiEnabled`, `testEventCode`, `lifecycleEvents`, `matchKeys`, and the CAPI token (**write-only**, encrypted). Turning CAPI on needs a pixel id and a token.
+- `GET /admin/marketing/capi/diagnostics` (`marketing:read`): queue by event and status, the last 20 errors, `duplicatePurchases` (always 0), Purchase coverage, purchases without consent, orders attributed to an ad, oldest pending event.
+- `POST /admin/marketing/capi/dispatch` (`marketing:write`): manual run under the same job lease.
+- The session (`POST /auth/session`) exposes only `features.metaPixelId` (public) and `features.metaCapi`.
+
+### M2.2 Decisions
+
+1. **Purchase `value` = product amount** (subtotal − discount), not the order total. It is the submitted value: Meta ROAS stays platform-reported and is never treated as business profitability (M4).
+2. **Content ids = product slug**, used the same way in every event (no Meta catalogue is assumed).
+3. The **consent banner is hidden until Meta tracking is configured**: asking for consent with nothing to consent to would be misleading.
+4. **Legal review** of the banner text is the business's responsibility (R7).
+
+### M2.3 Tests
+
+- `tests/capi.test.ts`, **16 tests**:
+  - hashing vectors and data minimisation;
+  - strict attribution parsing;
+  - admin settings (token write-only, CAPI requires a token, session flags);
+  - one Purchase across an idempotent replay;
+  - the DB unique constraint;
+  - hashed payload with no clear-text PII;
+  - `value` = product amount;
+  - backend attribution from the URL parameters;
+  - the no-consent path (`skipped_no_consent`, identifiers dropped, campaign parameters kept);
+  - CAPI off;
+  - AddToCart with the header id and server value;
+  - beacon gating, server values, foreign URL ignored, strict input;
+  - dispatcher with mocked Graph (Bearer header, no token in the URL, `test_event_code`, backoff, dead-letter, per-event isolation, 7-day expiry);
+  - lifecycle events (off by default, never a second Purchase, `system_generated`);
+  - diagnostics `duplicatePurchases = 0`;
+  - CSP per area.
+- Full suite: **145 / 145 passing**. `tsc` is clean, `eslint` has 0 errors.
+- **Live Meta delivery: NOT validated.** Only mocked Graph responses were used. To validate live: configure the pixel and token, set a `testEventCode`, and check Events Manager → *Tester les événements*.
+- E2E: see M2.4.
+
+### M2.4 E2E
+
+- `admin-desktop` + `store-desktop` (production build, fresh seeded DB): **145/145 passed**.
+- Meta tracking is not configured in the e2e seed, so the storefront renders exactly as before: no banner and no Pixel. This confirms the "invisible until configured" behaviour.
+
+### M2.5 Known limitations
+
+- No admin UI yet for the Meta settings and diagnostics (M6). The APIs and French error messages are ready.
+- The Pixel script is loaded from `connect.facebook.net/en_US/fbevents.js`. Meta controls that script, and the CSP restricts it to that origin.
+- The consent cookie is per browser. Consent given on one device does not apply to another.
+
+---
+
+## M3 plan (Meta Marketing API + ZR parcel polling)
+
+1. **Graph client:** `graphGet` with paging (`paging.next` / cursors), rate-limit parsing (`X-Business-Use-Case-Usage`, `X-Ad-Account-Usage`), throttling backoff, the error taxonomy (`sync_errors.category`), and zod-validated responses.
+2. **System User token:** encrypted (`meta` / `system_user_token`), write-only. Validation uses `debug_token` when `META_APP_ID` / `META_APP_SECRET` are set, otherwise `/me` + `/me/permissions`. Scopes and expiry are stored as metadata.
+3. **Ad accounts:** `GET act_<id>` and `/me/adaccounts` feed name, Meta-reported currency, timezone and status. A mismatch with the configured currency is flagged and **never overridden**.
+4. **Entities:** campaigns, ad sets, ads and creatives (fields-limited, paged), upserted with raw data, `first_seen_at` and `last_synced_at`.
+5. **Insights:** `level=ad`, `time_increment=1`, configurable attribution windows. Ranges above about 30 days use an **async report** (POST then poll `async_status` then read). Rows go to `meta_insights_daily` (upsert) plus `meta_insight_snapshots` (append-only per sync run). Denormalised purchase / ATC / IC / VC / LPV counts come from `actions`. **Meta-attributed purchases are kept separate from backend orders.**
+6. **Breakdowns** (age/gender, platform/position, device, region) run as separate jobs.
+7. **Rolling re-sync** of the last `resyncDays` (default 7) days daily, plus a weekly 28-day re-sync. **Freshness** per account and scope comes from `sync_runs`.
+8. **ZR Express parcel polling** (planned in §C.2): open orders with a ZR tracking number, then `GET /parcels/{tracking}`, then `state-history` when the state changed, then `ingestCourierEvent`. **Payments:** `supplier-payment/search` is stored raw into `courier_transfers` (`source=api`, `pending_verification`) and never auto-allocated.
+9. **Admin API:** Meta token settings, manual sync, sync runs and freshness, entities, insights (read-only). Jobs: `meta-sync`, `meta-resync`, `meta-breakdowns`, `zr-parcel-sync`, `zr-payment-sync`.
+10. **Tests** with mocked Graph and ZR (paging, throttling, async report, token errors, currency mismatch, snapshot history, parcel polling idempotency). **Live sync will not be claimed.**
