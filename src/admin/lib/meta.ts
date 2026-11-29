@@ -100,6 +100,12 @@ const ACTION_LABEL: Record<string, string> = {
   "expense.create": "Dépense enregistrée",
   "expense.void": "Dépense annulée",
   "finance.profit_run": "Bénéfice net calculé",
+  "intelligence.run": "Analyse d’intelligence lancée",
+  "intelligence.settings": "Réglages de l’analyse modifiés",
+  "recommendation.status": "Statut d’une recommandation modifié",
+  "automation.settings": "Réglages d’automatisation modifiés",
+  "automation.override": "Publicité exclue de l’automatisation",
+  "automation.override_removed": "Exclusion d’automatisation retirée",
 };
 
 /** "product.bulk_update" → "Produits modifiés en masse" (falls back to a readable form of the key) */

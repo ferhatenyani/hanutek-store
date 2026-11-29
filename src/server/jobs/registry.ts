@@ -5,17 +5,19 @@ import { readSecret } from "../integrations/store";
 import { dispatchCapi } from "../meta/capi/dispatch";
 import { syncAccounts, syncBreakdowns, syncEntities, syncInsights } from "../meta/sync";
 import type { JobFn } from "./runner";
+import { createIntelligenceRun, defaultComparison } from "../intelligence/runs";
+import { addDays } from "../intelligence/engine";
+import { localDay } from "../finance/loaders";
 
 /*
  * Jobs callable through /api/v1/internal/cron/<name> (and some admin buttons).
  * Every job is a no-op ("skipped") while its integration is not configured.
- * Later milestones add intelligence-run (M5).
  *
  * Suggested schedule (see DEPLOYMENT.md §8b):
  *   capi-dispatch    every 5 min      zr-parcel-sync   every 30 min
  *   meta-sync        hourly           zr-payment-sync  daily
  *   meta-resync      daily (28 days)  zr-catalog-sync  daily
- *   meta-breakdowns  daily
+ *   meta-breakdowns  daily            intelligence-run daily (last 7 days)
  */
 
 const SYSTEM = { id: null } as const;
@@ -52,6 +54,14 @@ export const JOBS: Record<string, JobFn> = {
   "zr-parcel-sync": async () => {
     if (!(await zrCredentials())) return { status: "skipped", reason: "zr_not_configured" };
     return syncZrParcels("cron", SYSTEM);
+  },
+  /** Daily analysis of the last 7 days vs the 7 before (recommendations only — never an action). */
+  "intelligence-run": async () => {
+    if (!(await metaReady())) return { status: "skipped", reason: "meta_not_configured" };
+    const to = localDay(new Date());
+    const from = addDays(to, -6);
+    const r = await createIntelligenceRun({ from, to, ...defaultComparison(from, to) }, SYSTEM);
+    return { runId: r.run.id, recommendations: r.result.recommendations.length };
   },
   "zr-payment-sync": async () => {
     if (!(await zrCredentials())) return { status: "skipped", reason: "zr_not_configured" };

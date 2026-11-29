@@ -256,7 +256,7 @@ for job in \
   "meta-breakdowns|*-*-* 04:00:00" \
   "zr-catalog-sync|*-*-* 04:15:00" \
   "zr-parcel-sync|*:0/30" \
-  "zr-payment-sync|*-*-* 05:00:00"; do
+  "zr-payment-sync|*-*-* 05:00:00" \n  "intelligence-run|*-*-* 06:00:00"; do
   name="${job%%|*}"; when="${job#*|}"
   cat > /etc/systemd/system/hanutek-cron-$name.timer <<UNIT
 [Unit]
@@ -288,6 +288,7 @@ journalctl -u 'hanutek-cron@*' -n 20      # last results
 | `zr-catalog-sync` | Refreshes the ZR status catalogue of your account | skipped (no ZR credentials) |
 | `zr-parcel-sync` | Polls open ZR orders and applies mapped statuses | skipped |
 | `zr-payment-sync` | Stores ZR supplier payments as transfers "à vérifier" (never auto-allocated) | skipped |
+| `intelligence-run` | Daily analysis (last 7 days vs the 7 before): recommendations only, never an action | skipped (no Meta token) |
 
 All of them are read-only towards Meta and ZR Express.
 

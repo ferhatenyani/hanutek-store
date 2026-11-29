@@ -12,8 +12,8 @@
 | 2 | Meta Pixel and Conversions API | Opus | ✅ Done (2026-11-29), see §M2 |
 | 3 | Meta Marketing API integration (+ ZR Express read-only adapter, §C.2) | Opus | ✅ Done (2026-11-29), see §M3 |
 | 4 | Financial and profitability engine | Opus | ✅ Done (2026-11-29), see §M4 |
-| 5 | Deterministic intelligence engine | Opus | ⏭ Next |
-| 6 | Admin dashboard and intelligence interface | Sonnet | Not started |
+| 5 | Deterministic intelligence engine | Opus | ✅ Done (2026-11-29), see §M5 |
+| 6 | Admin dashboard and intelligence interface | Sonnet | ⏭ Next — **switch to Sonnet** |
 | 7 | Responsive UI/UX and refinement | Sonnet | Not started |
 | 8 | Integration, testing and validation | Sonnet | Not started |
 | 9 | Final critical audit | Opus | Not started |
@@ -31,7 +31,7 @@
   - No manual "refused".
   - Admin-only access.
 
-**Next step:** Milestone 5 (Deterministic intelligence engine), same model (Opus). The owner authorised running M2 → M5 back to back on Opus, with a commit per milestone and a stop after M5 for the model switch.
+**Next step:** Milestone 6 (Admin dashboard and intelligence interface) with **Sonnet**. Read the "M6 handoff brief" at the end of this file first. The owner authorised running M2 → M5 back to back on Opus, with a commit per milestone and a stop after M5 for the model switch.
 
 ### Ground rules (apply to every milestone)
 
@@ -998,45 +998,173 @@ Periods are validated (from ≤ to, ≤ 400 days).
 
 ---
 
-## M5 plan (Deterministic intelligence engine)
+## M5 — Deterministic intelligence engine (done 2026-11-29)
 
-1. **`src/server/intelligence/stats.ts` (pure):**
-   - Wilson interval;
-   - Garwood Poisson interval (Wilson–Hilferty approximation) → CPA interval;
-   - two-proportion z-test with a normal CDF;
-   - median / MAD robust z;
-   - Theil–Sen slope;
-   - EWMA.
-2. **Dataset:** daily per-ad insights for the current period, the comparison period and 28 days of history; entity metadata (status, budgets, creative); the finance result for the same period (backend attribution per ad, break-even CPA); freshness; and the settings. It is frozen in a `report_snapshots` row (`kind=intelligence`).
-3. **Analyses:**
-   - Current vs previous period (with significance).
-   - 7-day vs 28-day trends.
-   - Meta funnel and backend funnel drop-offs.
-   - Creative comparison and audience breakdowns.
-   - Fatigue: frequency ↑ with CTR ↓ and CPM ↑ over consecutive windows.
-   - Budget utilisation.
-   - Anomalies: robust z ≥ 3.5 against the last 28 days.
-   - Divergence between Meta and the backend (Meta purchases vs backend orders per ad).
-4. **Reliability gates:** minimum impressions, clicks, conversions and spend; freshness; the attribution delay (the last N days are excluded from conclusions); cohort maturity; and "too good to be true" (the interval crosses break-even). If a gate fails, the result is **insufficient**, i.e. "attendre plus de données".
-5. **Recommendation catalogue**, as French templates:
-   - continue monitoring;
-   - wait for data;
-   - investigate conversion / landing page / checkout;
-   - review COD confirmation and delivery;
-   - possible creative fatigue;
-   - consider pausing an ad;
-   - profitable ad to test further;
-   - scaling opportunity;
-   - anomaly;
-   - stale data.
+### M5.1 What was built
 
-   Every recommendation has: entity, priority, supporting metrics, comparison period, reasoning, calculation, confidence, `confirmed` vs `possible_explanation`, limitations, missing information and next step.
-6. **Automation readiness:**
-   - Rules evaluate ads only; consecutive failures are counted.
-   - Guards: global switch OFF, kill switch, dry-run, cooldown, repeated-action protection, manual override, freshness.
-   - Results are logged as `automation_actions` (dry_run / skipped_guard).
-   - The executor **refuses** (disabled).
-   - Admin settings endpoints are provided.
-7. **Runs:** `POST /admin/intelligence/runs`, stored recommendations, status changes, verify.
-8. **Exports:** **Markdown** and **XLSX**, built from the frozen snapshot and stored results. They are entirely in French, with Estimé / Réel / Manquant, definitions, methodology, freshness and limitations, and no customer PII. The XLSX writer is **in-house, minimal and deterministic** (SpreadsheetML + zip with fixed timestamps), so no third-party dependency is needed. Artifacts are stored once in `report_artifacts` and served unchanged.
-9. **Tests:** stats vectors, each rule (including the insufficient-data paths), automation guards, exports (headers in French, deterministic bytes, a valid zip), reproducibility.
+**Statistics** (`src/server/intelligence/stats.ts`, pure)
+
+| Function | Method |
+|---|---|
+| `normalCdf` | Abramowitz & Stegun |
+| `wilson` | Wilson score interval for proportions |
+| `poisson` | Garwood interval via Wilson–Hilferty |
+| `cpaInterval` | spend / [upper, lower] of the Poisson interval; no conversion → no upper bound, **never "0"** |
+| `twoProportion` | Pooled z-test with p-value |
+| `median` / `mad` / `robustZ` | Median / MAD. **MAD = 0 falls back to the mean absolute deviation**, because steady daily budgets make more than half the history identical |
+| `theilSen` | Robust slope |
+| `ewma`, `relChange`, `round` | Helpers |
+
+**Dataset** (`IntelDataset`, loaded by `intelligence/runs.ts`, frozen in `report_snapshots` with `kind=intelligence`):
+- Per-ad daily Meta insights for the current period, the comparison period and the history (current attribution setting only).
+- Entities (status, budgets).
+- The **finance dataset** of the period, which gives break-even CPA, backend attribution per ad and delivery rates.
+- Freshness of the last successful Meta / ZR syncs.
+- Automation state (switches, overrides, last 30 days of actions, consecutive failures from **earlier windows only**, so re-running a period never counts twice).
+- Versioned settings.
+
+**Engine** (`src/server/intelligence/engine.ts`, `intelligence-1.0.0`, pure; the French number formatting is its own, so output does not depend on the runtime's ICU data)
+- **Window:** the current period minus the last `attributionDelayDays` days (default 2), which are reported as excluded. The comparison is the previous period of the same length unless given.
+- **Per-ad analysis:**
+  - current vs previous sums;
+  - CTR, CPM, frequency and funnel rates (LPV/click, ATC, checkout, purchase, CVR);
+  - **reliability gates**: impressions, clicks, Meta purchases, DZD spend (a missing FX rate is a failed gate);
+  - CPA interval in DZD;
+  - two-proportion tests for CTR and CVR;
+  - **fatigue** over three consecutive 7-day windows (frequency ↑ with CTR ↓ and frequency ≥ threshold);
+  - **anomalies** on the last mature day (spend, CTR, purchases; robust z ≥ 3.5 against `historyDays`);
+  - CTR Theil–Sen trend;
+  - backend results per ad from the finance engine.
+- **Ad-set budget utilisation** = spend / (daily budget × days).
+- **Account-level checks:**
+  - Meta not configured;
+  - **stale data** (> 26 h);
+  - **missing FX**;
+  - **COD delivery rate** below threshold (Wilson interval);
+  - **confirmation rate** below threshold;
+  - **Meta purchases vs backend-attributed orders divergence**.
+
+**Recommendation catalogue**
+
+| Type | When | Finding |
+|---|---|---|
+| `wait_for_data` | Gates not met, or break-even unknown | — (confidence `insufficient`) |
+| `consider_pause` | The **lower** CPA bound is above break-even; high confidence if the previous period was also above | confirmed |
+| `scaling_opportunity` | The **upper** CPA bound is below break-even **and** backend delivered CPA is below its own break-even with ≥ N orders **and** ad-set utilisation ≥ 80 % | confirmed |
+| `test_further` | Profitable in the worst case without backend confirmation, **or** an estimate below break-even whose interval crosses it ("too good to be true") | confirmed / possible_explanation |
+| `investigate_conversion` | A significant CVR drop without a CTR drop | confirmed |
+| `investigate_landing` | LPV/click < 60 % | possible_explanation |
+| `investigate_checkout` | A significant ATC → checkout drop | confirmed |
+| `creative_fatigue` | The fatigue pattern above | possible_explanation |
+| `anomaly` | Robust z above threshold; the cause is explicitly "not established" | confirmed |
+| `continue_monitoring` | Gates met, no signal | confirmed |
+| `review_cod`, `attribution_divergence`, `data_stale`, `missing_fx`, `meta_not_configured` | Account-level checks | confirmed |
+
+- **Every recommendation** carries: target entity, priority, confidence (`high` / `medium` / `low` / `insufficient`), `findingKind` (`confirmed` vs `possible_explanation`), French title / reasoning / next step, supporting metrics, the comparison period, calculation details (formula + values), missing information and limitations (excluded days, immature cohort, incomplete finance, "Meta-attributed ≠ real orders").
+- The sort order is priority, then **account-level before ad-level**, then type and entity.
+- **Profitability decisions are never made** when break-even or DZD spend is unknown.
+
+**Automation readiness** (`intelligence/automation.ts`)
+- An ad "fails" when `consider_pause` is high-confidence, and consecutive failures are counted across distinct windows.
+- Guards: `scope_ad`, `global_switch` (default OFF), `kill_switch`, `manual_override`, `data_fresh`, `consecutive_failures` (default 3), `cooldown` (72 h), `repeat_protection` (168 h).
+- Outcome is `none`, `skipped_guard` or `dry_run`. **Even with every guard passing, it is only a simulation.** `executeAutomationAction()` refuses unconditionally, and no Meta write permission is requested.
+- Every proposal is logged in `automation_evaluations` / `automation_actions` with all guards. Scope is enforced as `'ad'` by a DB check.
+
+**Runs** (`intelligence/runs.ts`)
+- `createIntelligenceRun`: load → **freeze** → compute → store the run, recommendations and automation log, then audit.
+- `verifyIntelligenceRun` recomputes from the snapshot, and matching outputs hashes prove reproducibility.
+- Recommendation status: `open` / `acknowledged` / `dismissed`, audited.
+- Settings are versioned (`intelligence_settings`) and audited.
+
+**Reports** (`src/server/reports/`)
+- **Markdown** (`renderMarkdown`), entirely in French:
+  1. Contexte (business, ad accounts with configured vs Meta currency and timezone, analysed window and excluded days, comparison);
+  2. Sources and freshness;
+  3. Definitions and method;
+  4. Meta-attributed performance;
+  5. Real-order profitability and the COD cycle (each cost with Réel / Estimé / Manquant);
+  6. Trends, anomalies, diagnostics;
+  7. Recommendations with all their evidence;
+  8. Automation (simulation);
+  9. Missing data and limitations;
+  10. Reproducibility (snapshot id, inputs / outputs SHA-256).
+- **Excel** (`renderXlsx`) with French sheets: Résumé, Données Meta brutes, Indicateurs normalisés, Calculs financiers, Comparaisons, Cycle des commandes COD, Historique, Anomalies, Recommandations, Définitions.
+- The XLSX writer is **in-house, dependency-free and deterministic** (`reports/xlsx.ts`: SpreadsheetML + ZIP with fixed timestamps; strings are inline strings, never formulas, so formula injection is impossible).
+- **No customer PII**: aggregates and order numbers only.
+- **Artifacts are rendered once** from the frozen run and stored in `report_artifacts` (unique per snapshot and format). Later downloads serve the stored bytes unchanged (`x-content-sha256` header).
+
+**Admin API**
+
+| Route | Permission |
+|---|---|
+| `GET/POST /admin/intelligence/runs` (period ≤ 180 days, optional comparison) | `marketing:read` / `marketing:write` |
+| `GET /admin/intelligence/runs/[id]` (run + recommendations) | `marketing:read` |
+| `POST …/[id]/verify` | `marketing:read` |
+| `GET …/[id]/export?format=md\|xlsx` | `marketing:read` |
+| `PATCH /admin/intelligence/recommendations/[id]` | `marketing:write` |
+| `GET/PUT /admin/intelligence/settings` (strict, bounded fields; a new version per change) | `marketing:read` / `marketing:write` |
+| `GET/PUT /admin/intelligence/automation` (always `executionEnabled: false`) | `automation:manage` |
+| `POST/DELETE /admin/intelligence/automation/overrides` | `automation:manage` |
+
+Job: `intelligence-run` (daily, last 7 days vs the 7 before; skipped without Meta).
+
+### M5.2 Decisions
+
+1. **Break-even reference = finance break-even CPA per submitted order**, because Meta's "Purchase" is a submitted order. Scaling additionally requires the **backend delivered CPA** to be below the delivered break-even.
+2. **Thresholds are explicit settings** (no hidden constants), versioned and audited. The defaults are in `DEFAULT_INTEL_SETTINGS`.
+3. **No causal claims.** Statistically supported changes are "constats". Causes are only "explications possibles".
+4. **Automation stays a simulation.** There is no executor and no `ads_management` scope. Manual pause/resume in M6 would be a separate, explicit owner decision.
+
+### M5.3 Tests
+
+- `tests/intelligence.test.ts`, **14 tests**:
+  - stats reference values (normal CDF, Wilson, Garwood, CPA interval without conversions, two-proportion, robust z including the MAD = 0 fallback, Theil–Sen robustness);
+  - engine scenarios: consider pause (high confidence across both periods, manual-only wording), scaling (backend-confirmed, saturated budget), wait for data (unmet gates listed), fatigue = possible explanation, anomaly = confirmed with no assumed cause, stale data first, missing FX → no profitability conclusion, determinism;
+  - automation: defaults block, all guards → only `dry_run`, executor refuses, kill switch / override / cooldown;
+  - Markdown (required French sections, evidence, hashes, no English labels, deterministic);
+  - Excel (valid zip, French sheet names, byte-identical re-render, French status labels);
+  - **DB**: staff 403, a run from stored insights + finance, verify reproducible, export stored once (same sha256), recommendation status, versioned settings with strict validation, automation switches never enabling execution.
+- Full suite: **182 / 182 passing**. `tsc` is clean, `eslint` has 0 errors.
+- **No live Meta / ZR validation** (mocked data only).
+- E2E after M3–M5 (production build, `admin-desktop` + `store-desktop`): **145 / 145 passed**. Everything compiles and the existing store and admin behave unchanged.
+
+### M5.4 Known limitations
+
+- Audience breakdowns are synchronised (M3) but not yet analysed by the recommendation rules. Creative comparison is available through the per-ad tables. A deeper breakdown analysis can be added in M9 if needed.
+- Thresholds are reasonable defaults, not calibrated on hanutek's own history. They should be reviewed once real data exists.
+- No UI yet (M6).
+
+---
+
+## M6 handoff brief (for the Sonnet sessions: M6 → M8)
+
+**Rules to keep:**
+- Admin **French only**; the storefront stays fr/ar.
+- Reuse the admin UI kit (`src/admin/ui/*`, `DataTable`, `useApi`, `PageHeader`, `Badge` tones, `Dialog` / `Drawer` / `Select` / `DatePicker`, charts).
+- Labels come **only** from `src/admin/lib/labels-fr.ts` (statuses, settlement, courier, basis Réel / Estimé / Estimation non vérifiée / Manquant). Formatting comes from `src/admin/lib/format.ts` (`dzd`, `moneyIn`, `fxRate`, `pct`).
+- Every new `AppError` code / conflict message / field code needs a French entry in `src/admin/lib/client.ts`.
+- New pages get permission-gated `NAV` entries (`marketing:read`, `finance:read`, `integrations:manage`, `automation:manage`) and are added to `e2e/admin/french.spec.ts`.
+
+**Backend APIs ready for the UI (all under `/api/v1/admin`):**
+
+| Area | Endpoints |
+|---|---|
+| Integrations | `integrations/zr-express` (+ `/test`), `integrations/meta` (pixel / CAPI / matchKeys / lifecycle; `urlParameters` to show), `integrations/meta/token`, `marketing/ad-accounts/discover` |
+| Sync & freshness | `marketing/sync` (POST), `marketing/sync-runs` (freshness + history), `courier/parcels/sync`, `courier/payments/sync` |
+| Meta data | `marketing/entities?level=`, `marketing/insights?level=&from&to` (**label it "attribué par Meta"**) |
+| CAPI | `marketing/capi/diagnostics`, `marketing/capi/dispatch` |
+| Courier | `courier/catalog`, `courier/catalog/sync`, `courier/mappings` (editor: values picked only from the catalogue), `courier/events?result=unmapped,unknown_value,blocked_transition` (the "Statuts à mapper" queue) |
+| Finance master data | `finance/ad-accounts` (+ `/[id]/currency`, `/[id]/fx-rates`), `finance/fx-rates/[id]/correct`, `finance/product-costs`, `finance/courier-fees`, `finance/courier-charges` (+ `/[id]/void`), `finance/expenses` (+ void), `finance/field-interpretations` |
+| Settlement | `finance/transfers` (+ `/[id]`, `/[id]/allocations`), `finance/allocations/[id]/reverse`, `finance/awaiting-transfer`, `finance/imports`, `finance/orders/[number]` (+ `/cost-overrides`, `/settlement/close`) |
+| Profitability | `finance/summary?from&to` (live, **no net profit**), `finance/profit-runs` (POST = the explicit **"Calculer le bénéfice net"** button; GET list), `finance/profit-runs/[id]` (+ `/verify`) |
+| Intelligence | `intelligence/runs` (+ `/[id]`, `/[id]/verify`, `/[id]/export?format=md\|xlsx`), `intelligence/recommendations/[id]` (PATCH status), `intelligence/settings`, `intelligence/automation` (+ `/overrides`) |
+
+**UI must-haves from the plan and the owner:**
+- Keep **estimated vs actual** visibly distinct (badges from `BASIS`).
+- Show every **incomplete** figure and issue (`issues[]`, French messages).
+- Show the **freshness** of Meta / ZR data.
+- Show the full **calculation trace** of a profit run.
+- **Automation controls** (global switch, kill switch, dry-run, overrides, action log) with a permanent notice that execution is disabled.
+- **Manual pause/resume** of ads would need the `ads_management` scope and a Meta write call. This is **not implemented and not requested**. Ask the owner before adding it.
+- **Order detail:** show the raw ZR state (official label + raw value), the outcome reason, the settlement status, the courier money breakdown, and the allocations. Reword "Marquer livrée … comme encaissé" so it is not confused with the courier transfer.
+- Dashboard KPIs "gross sales / collected" include the customer shipping fee. Relabel or replace them with finance-engine figures.
