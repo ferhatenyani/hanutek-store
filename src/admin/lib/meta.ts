@@ -99,6 +99,7 @@ const ACTION_LABEL: Record<string, string> = {
   "courier_field.interpret": "Interprétation d’un champ transporteur enregistrée",
   "expense.create": "Dépense enregistrée",
   "expense.void": "Dépense annulée",
+  "finance.profit_run": "Bénéfice net calculé",
 };
 
 /** "product.bulk_update" → "Produits modifiés en masse" (falls back to a readable form of the key) */

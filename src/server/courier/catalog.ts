@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { canonicalJson, sha256Hex } from "../lib/canonical";
 import { and, asc, desc, eq } from "drizzle-orm";
 import type { DbOrTx } from "../db/client";
 import { courierCatalogVersions, courierMappingVersions, courierSituations, courierStates, courierStatusMappings } from "../db/schema-courier";
@@ -14,19 +14,7 @@ import type { ZrWorkflow } from "./zr/schemas";
  * (never seeded, never typed in). Versioned by content hash; history kept.
  */
 
-/** Stable JSON: sorted keys, so the same workflow always hashes the same. */
-export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value as Record<string, unknown>)
-      .sort()
-      .filter((k) => (value as Record<string, unknown>)[k] !== undefined)
-      .map((k) => `${JSON.stringify(k)}:${canonicalJson((value as Record<string, unknown>)[k])}`)
-      .join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
-export const sha256Hex = (s: string) => createHash("sha256").update(s).digest("hex");
+export { canonicalJson, sha256Hex } from "../lib/canonical";
 
 /** The workflow parcels follow: the default one, else the only one. */
 export function pickWorkflow(workflows: ZrWorkflow[]): ZrWorkflow {

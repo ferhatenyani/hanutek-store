@@ -11,8 +11,8 @@
 | 1 | Database and backend architecture | Opus | ✅ Done (2026-11-29), see §M1 |
 | 2 | Meta Pixel and Conversions API | Opus | ✅ Done (2026-11-29), see §M2 |
 | 3 | Meta Marketing API integration (+ ZR Express read-only adapter, §C.2) | Opus | ✅ Done (2026-11-29), see §M3 |
-| 4 | Financial and profitability engine | Opus | ⏭ Next |
-| 5 | Deterministic intelligence engine | Opus | Not started |
+| 4 | Financial and profitability engine | Opus | ✅ Done (2026-11-29), see §M4 |
+| 5 | Deterministic intelligence engine | Opus | ⏭ Next |
 | 6 | Admin dashboard and intelligence interface | Sonnet | Not started |
 | 7 | Responsive UI/UX and refinement | Sonnet | Not started |
 | 8 | Integration, testing and validation | Sonnet | Not started |
@@ -31,7 +31,7 @@
   - No manual "refused".
   - Admin-only access.
 
-**Next step:** Milestone 4 (Financial and profitability engine), same model (Opus). The owner authorised running M2 → M5 back to back on Opus, with a commit per milestone and a stop after M5 for the model switch.
+**Next step:** Milestone 5 (Deterministic intelligence engine), same model (Opus). The owner authorised running M2 → M5 back to back on Opus, with a commit per milestone and a stop after M5 for the model switch.
 
 ### Ground rules (apply to every milestone)
 
@@ -915,19 +915,128 @@ Unchanged from Rev 2:
 
 ---
 
-## M4 plan (Financial and profitability engine)
+## M4 — Financial and profitability engine (done 2026-11-29)
 
-1. **A pure engine** `src/server/finance/engine/` (`finance-1.0.0`): `(dataset, config) → result + French calculation trace`. No DB access and no clock.
-2. **Loader** `finance/loaders.ts`. The cohort is orders **placed** in the period (Africa/Algiers days). It loads lines, frozen costs, overrides, courier charges, allocations, reached statuses, backend attribution, the fee schedule, insights spend with per-account currency history and FX rows, and expenses.
-3. **Order economics:**
-   - **Delivered:** revenue = product amount. Costs = frozen costs (or overrides) + actual courier charges + an **unexplained transfer shortfall** on closed settlements.
-   - **RTO:** no revenue. Costs = RTO fee (actual → expected → missing) + packaging + handling. Product cost goes back to stock unless overridden.
-   - **Cancelled before shipping:** 0.
-   - **Open:** pipeline only.
-4. **Metrics:** submitted / confirmed / delivered / RTO counts; delivery and RTO rates with cohort maturity; submitted CPA and delivered CPA; break-even CPA (per submitted and per delivered order); break-even ROAS (backend revenue and Meta value); contribution and margin; breakdowns by product, order, campaign, ad set, ad ("non attribué" bucket) and day.
-5. **Ad spend:** converted to DZD only with manual per-account rates. Missing → **incomplete**, with the uncovered days and amounts listed. The ad-account vs Algiers timezone difference is flagged.
-6. **Net profit only through the explicit button:**
-   - `POST /admin/finance/profit-runs {from, to}` freezes the canonical dataset (gzip + sha256) into `report_snapshots`, computes the result including net profit, and stores a `profit_run`.
-   - `POST …/[id]/verify` recomputes from the frozen snapshot and must reproduce `outputs_hash`.
-   - `GET /admin/finance/summary` (live) **never** includes net profit.
-7. **Tests:** golden figures, double-count rules, RTO missing ≠ 0, missing FX / costs → incomplete, cohort maturity, attribution breakdowns, reproducibility (same inputs → same hash; new data after a run never changes it).
+### M4.1 What was built
+
+- **A pure engine** `src/server/finance/engine/compute.ts` (`finance-1.0.0`): `computeFinance(dataset, config)`. It has no DB access, no clock and no randomness, and its outputs are sorted, so the **same inputs give byte-identical results** (tested with reversed input order).
+- **Dataset** (`engine/types.ts`, built by `finance/loaders.ts`):
+  - The cohort is the orders **placed** in the period (inclusive Africa/Algiers days), with lines, frozen costs, overrides, courier charges, allocations, every status reached, backend attribution and courier review flags.
+  - Plus the fee schedule, ad accounts with their currency history and manual FX rows, Meta insights spend for the **current attribution setting only** (no double counting), non-voided expenses, entity names, and `asOf` (the read time, used for cohort maturity instead of the clock).
+
+**Order economics** (`orderEconomics`)
+
+| Order state | Revenue | Costs |
+|---|---|---|
+| **Delivered** | Product amount (subtotal − discount). The customer shipping fee is **excluded** (retained by the courier) and reported separately as `courierRetainedShipping`. | Frozen purchase cost (or override) + packaging + handling + other overrides + **actual** courier charges + a **transfer shortfall** when the settlement was closed below the expected transfer (expected = product amount − deducted charges). A missing purchase cost → `contribution = null`, and the order is excluded and reported. |
+| **RTO** (return in progress / returned) | 0 | Return fee (actual charge, then fee-schedule estimate labelled `expected_unverified` when not verified, then **missing → incomplete**, never 0) + packaging + handling + other charges. The product goes back to stock (no purchase cost unless an override records a loss). |
+| **Cancelled** | 0 | Only any charges or overrides recorded. |
+| **Open** (pending → out for delivery) | Pipeline only | None |
+
+- **Unset** packaging or handling counts as 0 **with a warning**. A missing purchase cost or return fee is **blocking** (incomplete).
+
+**Result** (all DZD integers; ratios are `null` when the denominator is 0)
+
+| Area | Contents |
+|---|---|
+| Counts | submitted / confirmed / shipped / delivered / RTO / cancelled / open |
+| Cohort maturity | Shipped-but-unresolved share ≤ 5 % **and** youngest order ≥ 21 days, otherwise flagged provisional |
+| Revenue | Submitted value (**never revenue**), delivered revenue, cash received (allocations), awaiting transfer, courier-retained shipping |
+| Costs | Each figure with a basis (`actual` / `expected` / `expected_unverified` / `missing` / `mixed`) and a missing count |
+| Contribution | Amount and margin |
+| Ad spend | DZD via manual per-account rates; **missing currency or rate → `dzd: null`, `complete: false`**, uncovered lines listed |
+| Rates | Confirmation, cancellation, delivery, RTO |
+| CPA | Per submitted order and per delivered order |
+| Break-even | CPA per submitted order, CPA per delivered order, ROAS needed (backend revenue), ROAS needed (Meta value) |
+| Meta-reported | Purchases, value and ROAS, **labelled platform-reported** |
+| Breakdowns | By product (order amounts split by line value, largest remainder), campaign / ad set / ad (backend attribution + a **"Non attribué"** bucket, spend joined per entity), day |
+| Per order | The economics of every order |
+| Issues | `blocking` / `warning` / `info`, in French, with examples |
+| Trace | The full **French calculation trace** (label, formula, values, result) |
+
+**Net profit = contribution − ad spend − other expenses of the period. It is computed only when `includeNetProfit` is set**, which only `POST /admin/finance/profit-runs` does.
+
+**Frozen reports** (`src/server/reports/snapshots.ts`, `src/server/lib/canonical.ts`)
+- A canonical JSON dataset (sorted keys) is gzipped and its sha256 becomes the **inputs hash**, stored with the engine version, config and **outputs hash** in `report_snapshots`. It is written once and never updated.
+- `loadSnapshot` re-checks the inputs hash (integrity).
+
+**Profit runs** (`src/server/finance/profit-runs.ts`)
+
+| Route | Permission | Does |
+|---|---|---|
+| `GET /admin/finance/summary?from&to` | `finance:read` | Live view. **Never includes net profit.** |
+| `POST /admin/finance/profit-runs {from, to}` | `finance:write` | "Calculer le bénéfice net": loads, computes **with** net profit, freezes the snapshot, stores the `profit_run`, audits. |
+| `GET /admin/finance/profit-runs` / `[id]` | `finance:read` | List / the stored result, exactly as computed. |
+| `POST /admin/finance/profit-runs/[id]/verify` | `finance:read` | Recomputes from the frozen snapshot. Matching hashes prove reproducibility. A changed engine version is **reported** instead of silently re-rendered. |
+
+Periods are validated (from ≤ to, ≤ 400 days).
+
+### M4.2 Decisions
+
+1. **Cohort = orders placed in the period.** Spend and orders of the same period are compared. Delivery outcomes of young cohorts are therefore provisional, and maturity is flagged.
+2. **The owner's courier model is the default** (the courier retains the customer fee and transfers the product amount). Other courier costs are counted **only** from evidence (charges) or from a settlement closed short of the expected amount. A customer shipping fee of 0 on a delivered order raises a warning.
+3. **Unset packaging / handling counts as 0 with a warning**, so that not tracking them does not block every report. **A missing purchase cost or return fee is blocking.**
+4. Ad spend is joined on calendar days. If an account's timezone differs from Africa/Algiers, a `timezone_mismatch` warning is raised.
+
+### M4.3 Tests
+
+- `tests/finance-engine.test.ts`, **9 tests**:
+  - golden delivered-order economics (shortfall, retained fee excluded);
+  - RTO with an unverified schedule fee, and missing fee → incomplete;
+  - totals, CPA, break-even, delivery rate, Meta-reported values, net profit only on request;
+  - missing FX + missing cost → incomplete with blocking issues, nothing guessed, timezone warning;
+  - breakdowns by ad with the "Non attribué" bucket;
+  - immature cohort;
+  - determinism and the largest-remainder split;
+  - **DB**: summary without net profit, staff 403, a profit run with frozen inputs + `verify` = reproducible, **new data after a run never changes it** (verify still passes, a new run has a new inputs hash), and period validation.
+- Full suite: **168 / 168 passing**. `tsc` is clean, `eslint` has 0 errors.
+
+### M4.4 Known limitations
+
+- Expense allocation to products or campaigns is stored but not yet spread in the breakdowns. Net profit uses the period total.
+- No UI yet (M6). The French trace and issues are ready to display.
+
+---
+
+## M5 plan (Deterministic intelligence engine)
+
+1. **`src/server/intelligence/stats.ts` (pure):**
+   - Wilson interval;
+   - Garwood Poisson interval (Wilson–Hilferty approximation) → CPA interval;
+   - two-proportion z-test with a normal CDF;
+   - median / MAD robust z;
+   - Theil–Sen slope;
+   - EWMA.
+2. **Dataset:** daily per-ad insights for the current period, the comparison period and 28 days of history; entity metadata (status, budgets, creative); the finance result for the same period (backend attribution per ad, break-even CPA); freshness; and the settings. It is frozen in a `report_snapshots` row (`kind=intelligence`).
+3. **Analyses:**
+   - Current vs previous period (with significance).
+   - 7-day vs 28-day trends.
+   - Meta funnel and backend funnel drop-offs.
+   - Creative comparison and audience breakdowns.
+   - Fatigue: frequency ↑ with CTR ↓ and CPM ↑ over consecutive windows.
+   - Budget utilisation.
+   - Anomalies: robust z ≥ 3.5 against the last 28 days.
+   - Divergence between Meta and the backend (Meta purchases vs backend orders per ad).
+4. **Reliability gates:** minimum impressions, clicks, conversions and spend; freshness; the attribution delay (the last N days are excluded from conclusions); cohort maturity; and "too good to be true" (the interval crosses break-even). If a gate fails, the result is **insufficient**, i.e. "attendre plus de données".
+5. **Recommendation catalogue**, as French templates:
+   - continue monitoring;
+   - wait for data;
+   - investigate conversion / landing page / checkout;
+   - review COD confirmation and delivery;
+   - possible creative fatigue;
+   - consider pausing an ad;
+   - profitable ad to test further;
+   - scaling opportunity;
+   - anomaly;
+   - stale data.
+
+   Every recommendation has: entity, priority, supporting metrics, comparison period, reasoning, calculation, confidence, `confirmed` vs `possible_explanation`, limitations, missing information and next step.
+6. **Automation readiness:**
+   - Rules evaluate ads only; consecutive failures are counted.
+   - Guards: global switch OFF, kill switch, dry-run, cooldown, repeated-action protection, manual override, freshness.
+   - Results are logged as `automation_actions` (dry_run / skipped_guard).
+   - The executor **refuses** (disabled).
+   - Admin settings endpoints are provided.
+7. **Runs:** `POST /admin/intelligence/runs`, stored recommendations, status changes, verify.
+8. **Exports:** **Markdown** and **XLSX**, built from the frozen snapshot and stored results. They are entirely in French, with Estimé / Réel / Manquant, definitions, methodology, freshness and limitations, and no customer PII. The XLSX writer is **in-house, minimal and deterministic** (SpreadsheetML + zip with fixed timestamps), so no third-party dependency is needed. Artifacts are stored once in `report_artifacts` and served unchanged.
+9. **Tests:** stats vectors, each rule (including the insufficient-data paths), automation guards, exports (headers in French, deterministic bytes, a valid zip), reproducibility.
