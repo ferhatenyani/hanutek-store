@@ -89,7 +89,25 @@ export function decide(
   if (lastAppliedAt && occurredAt.getTime() < lastAppliedAt.getTime()) return { result: "stale", apply: null };
   if (resolution.status === current) return { result: "no_change", apply: null };
   if (transitions[current].includes(resolution.status)) return { result: "applied", apply: resolution.status };
+  // a step the order has already passed (e.g. full history replayed on the first poll): nothing to review
+  if (reachable(resolution.status, current, transitions)) return { result: "no_change", apply: null };
   return { result: "blocked_transition", apply: null };
+}
+
+/** True when `to` can be reached from `from` through allowed transitions (BFS). */
+function reachable(from: OrderStatusId, to: OrderStatusId, transitions: Record<OrderStatusId, OrderStatusId[]>): boolean {
+  const seen = new Set<OrderStatusId>([from]);
+  const queue = [from];
+  while (queue.length) {
+    for (const next of transitions[queue.shift()!] ?? []) {
+      if (next === to) return true;
+      if (!seen.has(next)) {
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return false;
 }
 
 // ------------------------------------------------------------ template activation

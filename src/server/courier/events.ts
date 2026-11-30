@@ -54,8 +54,9 @@ export async function ingestCourierEvent(input: CourierEventInput): Promise<Inge
   return db.transaction(async (tx) => {
     let orderId = input.orderId ?? null;
     if (!orderId && input.trackingNumber) {
-      const [o] = await tx.select({ id: orders.id }).from(orders).where(eq(orders.trackingNumber, input.trackingNumber)).limit(2);
-      orderId = o?.id ?? null;
+      const hits = await tx.select({ id: orders.id }).from(orders).where(eq(orders.trackingNumber, input.trackingNumber)).limit(2);
+      // exact and unique only: a tracking number shared by two orders is never guessed
+      orderId = hits.length === 1 ? hits[0].id : null;
     }
     const [order] = orderId ? await tx.select().from(orders).where(eq(orders.id, orderId)).for("update") : [];
 
@@ -108,6 +109,7 @@ export async function ingestCourierEvent(input: CourierEventInput): Promise<Inge
     if (decision.apply) {
       await applyTransition(tx, order, decision.apply, {
         actorId: null,
+        at: input.occurredAt,
         note: `ZR Express : ${input.stateLabel ?? input.stateName}${input.situationLabel ? ` — ${input.situationLabel}` : ""}`,
       });
       await audit(tx, SYSTEM_ACTOR, "order.status", { type: "order", id: order.number }, {

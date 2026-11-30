@@ -263,6 +263,7 @@ export async function reverseAllocation(d: DbOrTx, allocationId: string, note: s
 export async function closeSettlement(d: DbOrTx, orderNumber: string, note: string, actor: AuditActor) {
   const order = await orderByNumber(d, orderNumber, true);
   if (order.status !== "delivered") throw new AppError("CONFLICT", "Only delivered orders can receive a transfer allocation");
+  if (order.settlementClosedAt) throw new AppError("CONFLICT", "Settlement already closed");
   await d.update(orders).set({ settlementClosedAt: new Date(), settlementClosedBy: actor.id }).where(eq(orders.id, order.id));
   const settlementStatus = await refreshSettlementStatus(d, order.id);
   await audit(d, actor, "settlement.close", { type: "order", id: order.number }, { before: { settlementStatus: order.settlementStatus }, after: { settlementStatus, note } });

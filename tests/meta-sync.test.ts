@@ -261,6 +261,8 @@ describe("ZR Express polling (mocked ZR API — live NOT validated)", () => {
     const get = async (n: string) => (await db.select().from(orders).where(eq(orders.number, n)))[0];
     const o1 = await get(delivered.order.number);
     expect(o1).toMatchObject({ status: "delivered", courierStateName: "livre", settlementStatus: "awaiting_transfer" });
+    // the courier's event time, not the poll time, dates the delivery (settlement ageing)
+    expect(o1.deliveredAt?.toISOString()).toBe("2026-11-21T15:00:00.000Z");
     const o2 = await get(rto.order.number);
     expect(o2).toMatchObject({ status: "returned", issueReason: "unreachable" });
     // second poll: nothing changed → no new events (state-history skipped or deduplicated)

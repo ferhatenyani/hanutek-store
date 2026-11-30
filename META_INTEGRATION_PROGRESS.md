@@ -16,7 +16,7 @@
 | 6 | Admin dashboard and intelligence interface | Sonnet | ✅ Done (2026-11-30), see §M6 |
 | 7 | Responsive UI/UX and refinement | Sonnet | ✅ Done (2026-11-30), see §M7–M8 |
 | 8 | Integration, testing and validation | Sonnet | ✅ Done (2026-11-30), see §M7–M8 |
-| 9 | Final critical audit | Opus | ⏭ Next — **switch to Opus** |
+| 9 | Final critical audit | Opus | ✅ Done (2026-11-30), see §M9 |
 
 **Revision history**
 - **Rev 1** (2026-11-29): initial audit and architecture.
@@ -31,7 +31,7 @@
   - No manual "refused".
   - Admin-only access.
 
-**Next step:** Milestone 9 (Final critical audit) with **Opus**. Read §M7–M8 first (gaps listed there). M6–M8 are not committed.
+**Next step:** all milestones done. Remaining work is owner-driven (§M9.4): credentials and live validation, the missing finance data-entry UIs, and owner decisions.
 
 ### Ground rules (apply to every milestone)
 
@@ -1231,3 +1231,37 @@ New sidebar section **Croissance** (`src/admin/shell/nav.ts`), shortcuts `g u / 
 - No live Meta / ZR validation anywhere; all data in tests is mocked or empty.
 - Manual ad pause/resume not built (owner decision).
 - Firefox not validated. M6–M8 uncommitted.
+
+---
+
+## M9 — Final critical audit (done 2026-11-30)
+
+### M9.1 Scope
+Targeted review of the highest-risk paths: RBAC on every new route, the cron trigger, courier event ingestion and mapping, ZR polling, settlement and allocations, the finance engine's order economics, and the staff order DTO (no financial leak). Not a line-by-line review of all ~6 700 lines.
+
+### M9.2 Verified correct
+- **RBAC:** every new admin route carries the planned permission (finance/marketing/integrations/automation = admin only; courier catalogue/events read = `orders:read`). The staff order DTO exposes only raw courier state, never money.
+- **Cron:** disabled without `CRON_SECRET`, timing-safe bearer check, rate-limited, lease-protected.
+- **Allocations:** transfer row locked, capped by unallocated amount, delivered orders only, reversals as negative rows, settlement derived only from allocations and deducted charges.
+- **Engine:** customer shipping fee never revenue nor cost; RTO fee missing → incomplete (never 0); closed-short settlement booked once as a shortfall.
+
+### M9.3 Fixed
+| # | Issue | Fix |
+|---|---|---|
+| 1 | **First ZR poll flooded "Statuts à mapper".** The full state history is replayed oldest first, so steps the order had already passed (e.g. `commande_confirmee` → confirmed while the order is `shipped`) were `blocked_transition`. | `decide()` returns `no_change` when the order already reached a later status from the mapped one (BFS over `TRANSITIONS`). Real skips (e.g. `confirmed` → `delivered`) stay blocked. Test added. |
+| 2 | **Courier transitions dated at poll time.** `deliveredAt` / `returnedAt` / `shippedAt` used `now`, skewing settlement ageing, RTO fee dating and cost snapshots. | `applyTransition` takes an optional `at` (never in the future); courier ingestion passes the ZR event time. Test added. |
+| 3 | A tracking number shared by two orders silently linked the event to one of them. | Linked only when exactly one order matches; otherwise stored unlinked for review. |
+| 4 | `closeSettlement` could be repeated (double audit, moved close date). | Refused with "Settlement already closed" (French message added). |
+| 5 | Cron job lookup used a plain object index (`constructor` etc. resolved). | `Object.hasOwn`. |
+
+Tests: Vitest **182/182**, `tsc` clean, eslint 0 errors. E2E not re-run (no UI change).
+
+### M9.4 Open items (owner-driven, not code defects)
+- **Live validation** of Meta (token, Pixel/CAPI test events, sync) and ZR (catalogue, parcels, payments, `returnParcelId` linkage) needs real credentials. Nothing is live-validated.
+- **Finance data-entry UIs missing** (APIs exist): product costs, fee schedule, courier charges, expenses, CSV imports, field interpretations, cost overrides, close settlement. Net profit stays incomplete until product costs are entered.
+- Situation → reason rules cannot be authored in the mapping editor.
+- Manual ad pause/resume: not built (needs `ads_management`, owner decision).
+- ZR CSV parser: waiting for a real export sample. Webhook: waiting for documented event types/signature.
+- Intelligence thresholds: recalibrate on real history. `META_GRAPH_VERSION` (`v24.0`): re-check when credentials are added.
+- Store on Firefox not validated (browser does not launch on the dev machine).
+- **Rotate the ZR key committed in the EL project** (§0.7).

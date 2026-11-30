@@ -444,12 +444,14 @@ export async function applyTransition(
   tx: Tx,
   o: OrderRow,
   to: OrderStatus,
-  opts: { actorId?: string | null; note?: string | null },
+  /** `at`: when it happened (courier event time); defaults to now and is never in the future. */
+  opts: { actorId?: string | null; note?: string | null; at?: Date },
 ): Promise<OrderRow> {
   if (!TRANSITIONS[o.status].includes(to)) {
     throw new AppError("INVALID_TRANSITION", `Cannot move an order from ${o.status} to ${to}`);
   }
-  const now = new Date();
+  const wall = new Date();
+  const now = opts.at && opts.at.getTime() < wall.getTime() ? opts.at : wall;
   const patch: Partial<typeof orders.$inferInsert> = { status: to };
   if (to === "cancelled") patch.cancelledAt = now;
   if (to === "shipped" && !o.shippedAt) patch.shippedAt = now;

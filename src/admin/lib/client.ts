@@ -119,6 +119,7 @@ const CONFLICT_MESSAGE: Record<string, string> = {
   "Only delivered orders can receive a transfer allocation": "Seules les commandes livrées peuvent recevoir une affectation de versement.",
   "This file was already imported": "Ce fichier a déjà été importé.",
   "Already voided": "Cet élément a déjà été annulé.",
+  "Settlement already closed": "Le versement de cette commande est déjà clôturé.",
   "A live interpretation already exists for this field": "Une interprétation est déjà enregistrée pour ce champ.",
   "Value not present in the courier catalogue": "Cette valeur n’existe pas dans le catalogue de statuts du transporteur.",
   "No courier catalogue yet": "Aucun catalogue de statuts : synchronisez d’abord le catalogue ZR Express.",

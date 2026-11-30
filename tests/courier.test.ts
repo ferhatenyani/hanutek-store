@@ -84,7 +84,10 @@ describe("mapping resolution and safety rules (pure)", () => {
     expect(decide(mapped, "out_for_delivery", TRANSITIONS, now, null)).toEqual({ result: "applied", apply: "delivered" });
     expect(decide(mapped, "confirmed", TRANSITIONS, now, null).result).toBe("blocked_transition");
     expect(decide(mapped, "delivered", TRANSITIONS, now, null).result).toBe("no_change");
-    expect(decide(mapped, "out_for_delivery", TRANSITIONS, now, new Date("2026-11-21T00:00:00Z")).result).toBe("stale");
+    // a step already passed (history replay on first poll) is not a review item
+    const confirmed = { ...mapped, status: "confirmed" as const };
+    expect(decide(confirmed, "shipped", TRANSITIONS, now, null).result).toBe("no_change");
+    expect(decide(confirmed, "returned", TRANSITIONS, now, null).result).toBe("no_change");    expect(decide(mapped, "out_for_delivery", TRANSITIONS, now, new Date("2026-11-21T00:00:00Z")).result).toBe("stale");
   });
 });
 

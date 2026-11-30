@@ -19,7 +19,7 @@ async function handle(req: Request, name: string) {
   const authz = req.headers.get("authorization") ?? "";
   const token = authz.toLowerCase().startsWith("bearer ") ? authz.slice(7).trim() : "";
   if (!token || !safeEqual(token, secret)) throw new AppError("UNAUTHENTICATED", "Invalid cron secret");
-  const job = JOBS[name];
+  const job = Object.hasOwn(JOBS, name) ? JOBS[name] : undefined;
   if (!job) throw new AppError("NOT_FOUND", "Unknown job");
   return { job: name, result: await runJob(name, "cron", job) };
 }
