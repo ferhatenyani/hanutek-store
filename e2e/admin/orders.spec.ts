@@ -158,10 +158,10 @@ test.describe("order workflow", () => {
     await expect(page.getByLabel("Numéro de suivi")).toHaveValue("ZR-E2E-1");
 
     await page.getByRole("button", { name: "Marquer livrée" }).click();
-    await expect(page.getByRole("dialog")).toContainText("comme encaissé");
+    await expect(page.getByRole("dialog")).toContainText("Cela ne vaut pas versement");
     await page.getByRole("dialog").getByRole("button", { name: "Marquer livrée" }).click();
     await expect(page.locator("header").getByText("Payée", { exact: true })).toBeVisible();
-    await expect(page.getByText("Encaissé à la livraison.")).toBeVisible();
+    await expect(page.getByText("Marquée payée à la livraison")).toBeVisible();
     // timeline lists every step in order
     const steps = await page.locator("ol li span.font-medium").allInnerTexts();
     expect(steps).toEqual(["Soumise", "Confirmée", "Préparée", "Remise au transporteur", "Livrée"]);

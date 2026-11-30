@@ -13,10 +13,10 @@
 | 3 | Meta Marketing API integration (+ ZR Express read-only adapter, §C.2) | Opus | ✅ Done (2026-11-29), see §M3 |
 | 4 | Financial and profitability engine | Opus | ✅ Done (2026-11-29), see §M4 |
 | 5 | Deterministic intelligence engine | Opus | ✅ Done (2026-11-29), see §M5 |
-| 6 | Admin dashboard and intelligence interface | Sonnet | ⏭ Next — **switch to Sonnet** |
-| 7 | Responsive UI/UX and refinement | Sonnet | Not started |
-| 8 | Integration, testing and validation | Sonnet | Not started |
-| 9 | Final critical audit | Opus | Not started |
+| 6 | Admin dashboard and intelligence interface | Sonnet | ✅ Done (2026-11-30), see §M6 |
+| 7 | Responsive UI/UX and refinement | Sonnet | ✅ Done (2026-11-30), see §M7–M8 |
+| 8 | Integration, testing and validation | Sonnet | ✅ Done (2026-11-30), see §M7–M8 |
+| 9 | Final critical audit | Opus | ⏭ Next — **switch to Opus** |
 
 **Revision history**
 - **Rev 1** (2026-11-29): initial audit and architecture.
@@ -31,7 +31,7 @@
   - No manual "refused".
   - Admin-only access.
 
-**Next step:** Milestone 6 (Admin dashboard and intelligence interface) with **Sonnet**. Read the "M6 handoff brief" at the end of this file first. The owner authorised running M2 → M5 back to back on Opus, with a commit per milestone and a stop after M5 for the model switch.
+**Next step:** Milestone 9 (Final critical audit) with **Opus**. Read §M7–M8 first (gaps listed there). M6–M8 are not committed.
 
 ### Ground rules (apply to every milestone)
 
@@ -1168,3 +1168,66 @@ Job: `intelligence-run` (daily, last 7 days vs the 7 before; skipped without Met
 - **Manual pause/resume** of ads would need the `ads_management` scope and a Meta write call. This is **not implemented and not requested**. Ask the owner before adding it.
 - **Order detail:** show the raw ZR state (official label + raw value), the outcome reason, the settlement status, the courier money breakdown, and the allocations. Reword "Marquer livrée … comme encaissé" so it is not confused with the courier transfer.
 - Dashboard KPIs "gross sales / collected" include the customer shipping fee. Relabel or replace them with finance-engine figures.
+
+---
+
+## M6 — Admin dashboard and intelligence interface (done 2026-11-30)
+
+### M6.1 What was built (all French, admin only)
+
+New sidebar section **Croissance** (`src/admin/shell/nav.ts`), shortcuts `g u / g f / g n / g j`. Code in `src/admin/views/growth/`, routes in `src/app/admin/(console)/{marketing,finance,intelligence,integrations}`, each wrapped in `RequirePermission`.
+
+| Page | Permission | Content |
+|---|---|---|
+| **Publicité Meta** `/admin/marketing` | `marketing:read` | Freshness strip, "Synchroniser maintenant" (`marketing:write`), period presets, KPI tiles all badged **Attribué par Meta**, per level (campagnes / ensembles / publicités) table in the account currency. Amounts of different currencies are **never added**. Empty state when no ad account. |
+| **Rentabilité** `/admin/finance` | `finance:read` | **Synthèse** (live engine, no net profit): order cycle, delivery / RTO rates with cohort maturity, money stages kept separate (valeur soumise, CA livré, versé, en attente, frais de livraison retenus), ad spend DA ("Incomplet" + Manquant badge when FX is missing), CPA and break-even, cost table with Réel / Estimé / Estimation non vérifiée / Manquant badges, Meta-vs-real comparison, **issues list**, per campaign / ad set / ad / product table. **Versements du transporteur**: awaiting-transfer orders with age, transfers list, "Enregistrer un versement", allocation drawer (allocate / reverse as negative row). **Bénéfice net**: explicit "Calculer le bénéfice net" button, stored runs, detail dialog with the full French **calculation trace** and "Vérifier la reproductibilité". |
+| **Intelligence** `/admin/intelligence` | `marketing:read` | Launch an analysis on a period, run header (engine version, rules version, inputs hash), recommendations with priority / fiabilité / **Constat vs Explication possible** badges, reasoning, next step, limitations, expandable indicators and formula; acknowledge / dismiss / reopen; Markdown and Excel export (stored bytes); reproducibility check; **Seuils et règles** drawer (all 19 thresholds, versioned, note required). Tab **Automatisation (simulation)** (`automation:manage`): permanent notice "L’exécution est désactivée", kill switch, global switch, dry-run, exclusions per ad id, proposal log with every guard. |
+| **Intégrations** `/admin/integrations` | `integrations:manage` | **ZR Express**: tenant id + API key (write-only, last 4 only), test, delete, manual sync of catalogue / parcels / payments, "Identifiants ZR Express non configurés" notice. **Meta**: system-user token (validated), Pixel id and switches, CAPI token and test code, lifecycle events, URL parameters to copy, CAPI health. **Comptes publicitaires et change**: register / fetch accounts, currency per account (effective-dated), manual FX rates per account (append-only, history shown, no auto-fetch). **Statuts transporteur**: catalogue, "Statuts à mapper" queue, rules table and a version-creating editor that only offers catalogue values. |
+
+**Existing pages changed**
+- Order detail: new **Statut du transporteur** card (official ZR label + raw value, situation, outcome reason, failed attempts) and **Argent et versement** card (settlement status, product amount, customer shipping retained, deductions with basis badges, RTO fee, allocated). "Marquer livrée" dialog and the paid note reworded so they are not confused with the courier transfer. `GET /admin/orders/[number]` gains a `courier` object.
+- Dashboard: "Ventes brutes" → **Valeur des commandes** (hint says it includes customer shipping fees and is neither delivered revenue nor cash), "Encaissé" → "Marquées payées à la livraison", "Encaissements en cours de livraison" → "Montants à payer au livreur, colis en livraison".
+
+### M6.2 Decisions
+
+1. No new backend routes. Only the order DTO gained `courier`.
+2. Manual pause / resume of ads is **not built** (needs `ads_management`; owner decision pending).
+3. Mapping editor offers only state rules with an optional internal status; situation → reason rules are kept as loaded and can be toggled / removed, not authored yet.
+4. Chose not to add UIs for product costs, courier fee schedule, courier charges, expenses, imports and field interpretations (APIs exist). They are needed to make net profit complete; see gaps.
+
+### M6.3 Tests
+
+- `tsc` clean, `eslint` 0 errors. Vitest **182 / 182**.
+- `e2e/admin/french.spec.ts` now scans the four new pages (pass). `e2e/admin/growth.spec.ts` (new, 5 tests): empty states, separate money stages, net profit only on demand, automation notice and switches off, ZR "non configurés", staff gets no menu entries and a 403. `orders.spec.ts` updated for the reworded texts. admin-desktop: french + orders + growth pass.
+- No live Meta / ZR validation. Pages were checked only against empty data in e2e; the populated states (tables, run detail, trace, allocations) are **not exercised by tests yet** (M8).
+
+### M6.4 Known gaps for M7 / M8
+
+- Missing UI for: product costs, courier fee schedule, courier charges (RTO fee, deductions), expenses, CSV imports, field interpretations, cost overrides and "close settlement" per order. Without product costs every delivered order is "Manquant" in the profit engine.
+- No charts yet on the new pages (tables and tiles only); the shared `TrendChart` fits `byDay` in the finance result.
+- Populated-data e2e (seeded Meta insights, transfers, runs) and mobile layout of the new tables are untested.
+- Not committed.
+
+---
+
+## M7–M8 — Responsive refinement, integration and validation (done 2026-11-30, run together at the owner request)
+
+### Changes
+- **Responsive:** the four new pages are in `e2e/admin/responsive.spec.ts` (12 viewports, breakpoints included). Fixes: `Segmented` now scrolls inside its own box instead of widening the page (it overflowed at 320 px on Rentabilité); the chart's screen-reader table is wrapped in an `sr-only` div (a `<table>` ignores clipping and widened the dashboard); the test now ignores screen-reader tables when checking table → card switching.
+- **UX:** Rentabilité gets a "Chiffre d’affaires livré par jour de commande" trend chart.
+- **Populated-data e2e** (`growth.spec.ts`, 6 tests): registers an ad account, currency and a French-typed FX rate (`250,5`), a transfer, a profit run and an intelligence run through the API, then checks the pages show them, the profit trace opens, and both runs verify as reproducible.
+
+### Validation results
+- Vitest **182/182**, `tsc` clean, eslint 0 errors.
+- Full Playwright run (225 tests, all projects): 208 passed, 17 failed on the first pass.
+  - 6 admin-responsive failures were real and are fixed (above); the whole admin-responsive project now passes 19/19.
+  - 8 `store-firefox` failures are `browserType.launch` timeouts: Firefox does not start on this machine, so they say nothing about the code. **Not validated: store on Firefox.**
+  - 3 `store-iphone` / `store-iphone-se` compat failures were flaky: all 19 pass on re-run.
+  - After the fixes only the affected projects were re-run (admin-responsive, iphone, iphone-se), not the full suite again.
+
+### Known gaps carried to M9
+- Still no UI for product costs, courier fee schedule, courier charges, expenses, imports, field interpretations, cost overrides, "close settlement". Net profit stays "incomplete" until product costs exist.
+- Situation → reason rules cannot be authored in the mapping editor.
+- No live Meta / ZR validation anywhere; all data in tests is mocked or empty.
+- Manual ad pause/resume not built (owner decision).
+- Firefox not validated. M6–M8 uncommitted.

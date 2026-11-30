@@ -102,7 +102,7 @@ export function Dashboard() {
               Array.from({ length: 4 }).map((_, i) => <KpiSkeleton key={i} />)
             ) : (
               <>
-                <Kpi label="Ventes brutes" value={dzd(k.grossSales)} cur={k.grossSales} prev={p.grossSales} spark={a.series.map((s) => s.gross)} hint="Total des commandes non annulées passées sur la période" />
+                <Kpi label="Valeur des commandes" value={dzd(k.grossSales)} cur={k.grossSales} prev={p.grossSales} spark={a.series.map((s) => s.gross)} hint="Commandes non annulées passées sur la période, frais de livraison client inclus. Ce n’est ni du chiffre d’affaires livré ni de l’argent reçu : voir Rentabilité." />
                 <Kpi label="Commandes" value={num(k.orders)} cur={k.orders} prev={p.orders} spark={a.series.map((s) => s.orders)} />
                 <Kpi label="Panier moyen" value={dzd(k.avgOrderValue)} cur={k.avgOrderValue} prev={p.avgOrderValue} />
                 <Kpi label="Nouveaux clients" value={num(k.newCustomers)} cur={k.newCustomers} prev={p.newCustomers} />
@@ -113,13 +113,13 @@ export function Dashboard() {
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
             <Card>
               <CardHeader
-                title="Ventes brutes"
+                title="Valeur des commandes"
                 description={a ? `${dzd(k!.grossSales)} sur ${num(k!.orders)} commandes · ${label}` : " "}
                 actions={
                   a && (
                     <div className="hidden text-end text-xs text-ad-muted sm:block">
                       <p>
-                        Encaissé (à la livraison) : <span className="tnum font-medium text-ad-fg">{dzd(k!.collected)}</span>
+                        Marquées payées à la livraison : <span className="tnum font-medium text-ad-fg">{dzd(k!.collected)}</span>
                       </p>
                       <p className="mt-0.5">
                         Unités vendues : <span className="tnum font-medium text-ad-fg">{num(k!.unitsSold)}</span> · Taux d’annulation :{" "}
@@ -131,7 +131,7 @@ export function Dashboard() {
               />
               {a ? (
                 <TrendChart
-                  label={`Ventes brutes par jour, ${label}`}
+                  label={`Valeur des commandes par jour, ${label}`}
                   data={a.series.map((s) => ({ x: s.day, y: s.gross, extra: `${s.orders} order${s.orders === 1 ? "" : "s"}` }))}
                   formatY={(v) => (v === 0 ? "0" : dzdCompact(v))}
                   formatX={fmtDay}
@@ -164,7 +164,7 @@ export function Dashboard() {
                 {a ? (
                   <ul className="-mx-2 space-y-0.5 text-[13px]">
                     <AttentionRow href="/admin/orders?status=pending%2Cconfirmed%2Cpacked" icon={<ReceiptText size={15} />} label="Commandes à traiter" value={num(a.cash.toFulfil)} warn={a.cash.toFulfil > 0} />
-                    <AttentionRow href="/admin/shipping" icon={<Truck size={15} />} label="Encaissements en cours de livraison" value={`${dzd(a.cash.inTransit)}`} sub={`${a.cash.inTransitOrders} commandes`} />
+                    <AttentionRow href="/admin/shipping" icon={<Truck size={15} />} label="Montants à payer au livreur, colis en livraison" value={`${dzd(a.cash.inTransit)}`} sub={`${a.cash.inTransitOrders} commandes`} />
                     <AttentionRow href="/admin/inventory?stock=low" icon={<Boxes size={15} />} label="Stock faible ou épuisé" value={num(a.lowStock.length)} warn={a.lowStock.length > 0} />
                   </ul>
                 ) : (

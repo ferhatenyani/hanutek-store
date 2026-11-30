@@ -689,7 +689,7 @@ export function Tabs<V extends string>({ value, onChange, tabs, className }: { v
 
 export function Segmented<V extends string>({ value, onChange, options, ariaLabel, size = "sm" }: { value: V; onChange: (v: V) => void; options: { value: V; label: ReactNode }[]; ariaLabel: string; size?: "sm" | "md" }) {
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className={cn("inline-flex rounded-md border border-ad-border bg-ad-subtle p-0.5", size === "sm" ? "h-8" : "h-9")}>
+    <div role="radiogroup" aria-label={ariaLabel} className={cn("ad-scroll inline-flex max-w-full overflow-x-auto rounded-md border border-ad-border bg-ad-subtle p-0.5", size === "sm" ? "h-8" : "h-9")}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -698,7 +698,7 @@ export function Segmented<V extends string>({ value, onChange, options, ariaLabe
           aria-checked={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "cursor-pointer rounded-[5px] px-2.5 text-[12.5px] font-medium transition-colors",
+            "shrink-0 cursor-pointer whitespace-nowrap rounded-[5px] px-2.5 text-[12.5px] font-medium transition-colors",
             o.value === value ? "bg-ad-panel text-ad-fg shadow-ad" : "text-ad-muted hover:text-ad-fg",
           )}
         >

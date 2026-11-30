@@ -695,6 +695,16 @@ export async function adminGetOrder(number: string) {
     locale: o.locale,
     deliveredAt: o.deliveredAt?.toISOString() ?? null,
     updatedAt: o.updatedAt.toISOString(),
+    /** Raw official courier state (preserved as received) and the outcome reason set only from official situations. */
+    courier: {
+      provider: o.courierProvider,
+      stateName: o.courierStateName,
+      stateLabel: o.courierStateLabel,
+      situationSlug: o.courierSituationSlug,
+      updatedAt: o.courierUpdatedAt?.toISOString() ?? null,
+      issueReason: o.issueReason,
+      failedDeliveryAttempts: o.failedDeliveryAttempts,
+    },
     events: events.map((e) => ({
       status: e.status,
       note: e.note,

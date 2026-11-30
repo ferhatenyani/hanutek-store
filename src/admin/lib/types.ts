@@ -75,6 +75,7 @@ export interface OrderDetail {
   locale: "fr" | "ar";
   deliveredAt: string | null;
   updatedAt: string;
+  courier: { provider: string | null; stateName: string | null; stateLabel: string | null; situationSlug: string | null; updatedAt: string | null; issueReason: "unreachable" | "cancelled_by_customer" | "wrong_address" | "unknown" | null; failedDeliveryAttempts: number };
   events: { status: OrderStatus; note: string | null; actorId: string | null; actorName: string | null; actorRole: string | null; at: string }[];
   allowedTransitions: OrderStatus[];
 }
