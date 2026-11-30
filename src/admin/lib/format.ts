@@ -11,6 +11,21 @@ export const dzdCompact = (v: number) => `${compactMoney.format(v)} DA`;
 export const num = (v: number | null | undefined) => (v === null || v === undefined ? "—" : int.format(v));
 export const pct = (v: number, digits = 1) => `${(v * 100).toFixed(digits).replace(".", ",")} %`;
 
+const foreign = new Map<string, Intl.NumberFormat>();
+/** Ad-account currency amounts: "12,40 $US", "10,00 €" — currency is whatever the admin configured. */
+export function moneyIn(v: number | string | null | undefined, currency: string) {
+  if (v === null || v === undefined || v === "") return "—";
+  let f = foreign.get(currency);
+  if (!f) {
+    f = new Intl.NumberFormat("fr-FR", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    foreign.set(currency, f);
+  }
+  return f.format(Number(v));
+}
+/** "1 USD = 250,5 DA" */
+export const fxRate = (currency: string, rateDzd: number | string) =>
+  `1 ${currency} = ${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 6 }).format(Number(rateDzd))} DA`;
+
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 const dateTimeFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const fullFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });

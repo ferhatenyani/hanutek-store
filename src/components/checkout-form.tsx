@@ -11,6 +11,7 @@ import { useI18n } from "@/i18n";
 import { Button, Spinner, Input } from "@/components/ui/primitives";
 import { SelectMenu } from "@/components/ui/select-menu";
 import { stampNav } from "@/components/nav-transition";
+import { trackInitiateCheckout } from "@/lib/tracking";
 
 type Values = Record<string, string>;
 
@@ -53,6 +54,7 @@ export function CheckoutForm({ onNavigatedAway }: { onNavigatedAway?: () => void
   const router = useRouter();
   const { m, price: fmt, locale } = useI18n();
   const { cart, user, placeOrder, ready, reloadSession } = useStore();
+  const checkoutStarted = useRef(false);
   const [placing, setPlacing] = useState(false);
   // Synchronous guard: a double click / Enter-repeat fires before `placing` re-renders.
   const inFlight = useRef(false);
@@ -162,7 +164,17 @@ export function CheckoutForm({ onNavigatedAway }: { onNavigatedAway?: () => void
   };
 
   return (
-    <form onSubmit={submit} noValidate className="mt-8">
+    <form
+      onSubmit={submit}
+      noValidate
+      className="mt-8"
+      // InitiateCheckout once, when the shopper starts filling the form (consent-gated)
+      onFocusCapture={() => {
+        if (checkoutStarted.current) return;
+        checkoutStarted.current = true;
+        trackInitiateCheckout(cart);
+      }}
+    >
       <div className="space-y-9">
         <section aria-label={m.checkout.contact}>
           <SectionTitle n="01">{m.checkout.contact}</SectionTitle>

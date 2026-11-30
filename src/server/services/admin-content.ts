@@ -151,7 +151,7 @@ export async function listCarriers() {
       position: carriers.position,
       createdAt: carriers.createdAt,
       updatedAt: carriers.updatedAt,
-      inTransit: sql<number>`(select count(*)::int from orders o where lower(o.carrier) = lower("carriers"."name") and o.status in ('shipped','out_for_delivery'))`,
+      inTransit: sql<number>`(select count(*)::int from orders o where lower(o.carrier) = lower("carriers"."name") and o.status in ('shipped','in_transit','out_for_delivery'))`,
       delivered: sql<number>`(select count(*)::int from orders o where lower(o.carrier) = lower("carriers"."name") and o.status = 'delivered')`,
       returned: sql<number>`(select count(*)::int from orders o where lower(o.carrier) = lower("carriers"."name") and o.status = 'returned')`,
     })

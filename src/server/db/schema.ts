@@ -15,6 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { ISSUE_REASON_VALUES, ORDER_STATUS_VALUES, SETTLEMENT_STATUS_VALUES } from "../../lib/domain";
 
 /*
  * Money is stored as integer DZD (whole dinars, the currency's practical unit).
@@ -22,9 +23,9 @@ import {
  * Localized content lives in *_translations tables keyed by (entity, locale).
  */
 
-const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
-const createdAt = () => ts("created_at").notNull().defaultNow();
-const updatedAt = () =>
+export const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
+export const createdAt = () => ts("created_at").notNull().defaultNow();
+export const updatedAt = () =>
   ts("updated_at")
     .notNull()
     .defaultNow()
@@ -36,16 +37,12 @@ export const localeEnum = pgEnum("locale", ["fr", "ar"]);
 export const tokenTypeEnum = pgEnum("token_type", ["email_verify", "password_reset"]);
 export const productStatusEnum = pgEnum("product_status", ["draft", "active", "archived"]);
 export const promoTypeEnum = pgEnum("promo_type", ["percent", "fixed"]);
-export const orderStatusEnum = pgEnum("order_status", [
-  "pending",
-  "confirmed",
-  "packed",
-  "shipped",
-  "out_for_delivery",
-  "delivered",
-  "cancelled",
-  "returned",
-]);
+/** Internal fulfilment status (ids: src/lib/domain.ts). New values are appended in their own migration. */
+export const orderStatusEnum = pgEnum("order_status", ORDER_STATUS_VALUES);
+/** Outcome reason, set only from official courier situations via the mapping. */
+export const issueReasonEnum = pgEnum("issue_reason", ISSUE_REASON_VALUES);
+/** Financial settlement (axis 3), derived from transfer allocations only. */
+export const settlementStatusEnum = pgEnum("settlement_status", SETTLEMENT_STATUS_VALUES);
 export const paymentMethodEnum = pgEnum("payment_method", ["cod"]);
 export const paymentStatusEnum = pgEnum("payment_status", ["unpaid", "paid", "refunded"]);
 export const reviewStatusEnum = pgEnum("review_status", ["published", "hidden"]);
@@ -408,12 +405,32 @@ export const orders = pgTable(
     internalNote: text("internal_note"),
     placedAt: ts("placed_at").notNull().defaultNow(),
     cancelledAt: ts("cancelled_at"),
+    shippedAt: ts("shipped_at"),
     deliveredAt: ts("delivered_at"),
+    returnedAt: ts("returned_at"),
+    /** Outcome reason from an official courier situation (never typed by hand). */
+    issueReason: issueReasonEnum("issue_reason"),
+    /** Failed delivery attempts reported by the courier (e.g. back at office after "sortie en livraison"). */
+    failedDeliveryAttempts: integer("failed_delivery_attempts").notNull().default(0),
+    /** Latest courier state, RAW as received (axis 2). History: courier_events. */
+    courierProvider: text("courier_provider"),
+    courierParcelId: text("courier_parcel_id"),
+    courierStateName: text("courier_state_name"),
+    courierStateLabel: text("courier_state_label"),
+    courierSituationSlug: text("courier_situation_slug"),
+    courierUpdatedAt: ts("courier_updated_at"),
+    /** Financial settlement (axis 3) — derived from transfer_allocations; never from delivery status. */
+    settlementStatus: settlementStatusEnum("settlement_status").notNull().default("not_applicable"),
+    /** An admin accepted the allocations as final despite a difference with the expected amount. */
+    settlementClosedAt: ts("settlement_closed_at"),
+    settlementClosedBy: uuid("settlement_closed_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     uniqueIndex("orders_number_uq").on(t.number),
+    index("orders_settlement_idx").on(t.settlementStatus, t.deliveredAt),
+    index("orders_tracking_idx").on(t.trackingNumber),
     uniqueIndex("orders_idem_uq").on(t.idempotencyKey),
     index("orders_user_placed_idx").on(t.userId, t.placedAt),
     index("orders_status_placed_idx").on(t.status, t.placedAt),

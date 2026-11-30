@@ -1,0 +1,1261 @@
+{
+  "items": [
+    {
+      "id": "9983ea99-3e80-44a1-8853-a3516c911130",
+      "name": "New Delivery Workflow",
+      "isDefault": true,
+      "states": [
+        {
+          "id": "8ce66a55-5001-436a-97ec-86daecffcca8",
+          "name": "commande_recue",
+          "description": "Commande reçue",
+          "ranking": 1,
+          "visibleFor": 1,
+          "editableBy": 3,
+          "color": "1e88e5",
+          "requirements": null,
+          "transitions": [
+            {
+              "id": "86508005-8fa4-4a5f-872d-54049893dde0",
+              "actionName": "process",
+              "fromStateId": "8ce66a55-5001-436a-97ec-86daecffcca8",
+              "toStateId": "8a948c66-1ab7-4433-aeb0-94219125d134"
+            },
+            {
+              "id": "af8ebab2-76b2-4160-929d-59840cf5bbf0",
+              "actionName": "process",
+              "fromStateId": "8ce66a55-5001-436a-97ec-86daecffcca8",
+              "toStateId": "5a6a48b4-19f5-4a73-baf6-e41b08f4564d"
+            },
+            {
+              "id": "db760b14-624b-488b-b6a2-94afae4ae264",
+              "actionName": "process",
+              "fromStateId": "8ce66a55-5001-436a-97ec-86daecffcca8",
+              "toStateId": "18af0e67-10b6-4a2e-84ee-39e79069801f"
+            },
+            {
+              "id": "0d46f579-5ba3-4202-b8b7-e993bfe8c8e4",
+              "actionName": "process",
+              "fromStateId": "8ce66a55-5001-436a-97ec-86daecffcca8",
+              "toStateId": "0cc183e6-b834-42ec-a82e-50b32a5e2477"
+            }
+          ],
+          "situations": []
+        },
+        {
+          "id": "0cc183e6-b834-42ec-a82e-50b32a5e2477",
+          "name": "en_traitement",
+          "description": "Commande en traitement",
+          "ranking": 2,
+          "visibleFor": 1,
+          "editableBy": 3,
+          "color": "ffb300",
+          "requirements": null,
+          "transitions": [
+            {
+              "id": "f52dd360-2a97-4e04-aa71-33cf852430b2",
+              "actionName": "call_attempt_1",
+              "fromStateId": "0cc183e6-b834-42ec-a82e-50b32a5e2477",
+              "toStateId": "8a948c66-1ab7-4433-aeb0-94219125d134"
+            },
+            {
+              "id": "a8b30e4d-78ea-412d-9663-3eb6e09d8c33",
+              "actionName": "call_attempt_1",
+              "fromStateId": "0cc183e6-b834-42ec-a82e-50b32a5e2477",
+              "toStateId": "18af0e67-10b6-4a2e-84ee-39e79069801f"
+            },
+            {
+              "id": "fcd72938-2a3f-4e87-9f96-4037d5508a3e",
+              "actionName": "call_attempt_1",
+              "fromStateId": "0cc183e6-b834-42ec-a82e-50b32a5e2477",
+              "toStateId": "5a6a48b4-19f5-4a73-baf6-e41b08f4564d"
+            }
+          ],
+          "situations": []
+        },
+        {
+          "id": "5a6a48b4-19f5-4a73-baf6-e41b08f4564d",
+          "name": "appel_confirmation",
+          "description": "Appel de confirmation",
+          "ranking": 3,
+          "visibleFor": 1,
+          "editableBy": 3,
+          "color": "f57c00",
+          "requirements": null,
+          "transitions": [
+            {
+              "id": "76b17e17-08a0-460e-958b-c8a14433b0d2",
+              "actionName": "call_attempt_2",
+              "fromStateId": "5a6a48b4-19f5-4a73-baf6-e41b08f4564d",
+              "toStateId": "8a948c66-1ab7-4433-aeb0-94219125d134"
+            },
+            {
+              "id": "f95752ab-474d-4cbd-9f72-fe5350a2f108",
+              "actionName": "call_attempt_2",
+              "fromStateId": "5a6a48b4-19f5-4a73-baf6-e41b08f4564d",
+              "toStateId": "18af0e67-10b6-4a2e-84ee-39e79069801f"
+            }
+          ],
+          "situations": [
+            {
+              "id": "a9571d27-e8b5-4f05-883f-2a927fe853b8",
+              "name": "Ne répond pas 1",
+              "slug": "ne_repond_pas_1",
+              "description": "Ne réponds pas 1",
+              "order": 1,
+              "requirements": null,
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            },
+            {
+              "id": "39f2a172-8500-4158-93d0-26c60b9450d1",
+              "name": "Ne répond pas 2",
+              "slug": "ne_repond_pas_2",
+              "description": "Ne réponds pas 2",
+              "order": 2,
+              "requirements": null,
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            },
+            {
+              "id": "cffa5867-796a-462f-8f14-a52d3df16795",
+              "name": "Ne répond pas 3",
+              "slug": "ne_repond_pas_3",
+              "description": "Ne réponds pas 3",
+              "order": 3,
+              "requirements": null,
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            },
+            {
+              "id": "66642e6d-12cd-4d56-b857-333df989361a",
+              "name": "Commande annulée",
+              "slug": "commande_anullee",
+              "description": "Commande annulée",
+              "order": 4,
+              "requirements": null,
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            },
+            {
+              "id": "76f42710-c73a-484c-bfe1-706fdbdc558b",
+              "name": "Injoignable",
+              "slug": "injoignable",
+              "description": "Injoignable",
+              "order": 5,
+              "requirements": null,
+              "metadataType": "simple",
+              "metadataConfiguration": null
+            }
+          ]
+        },
+        {
+          "id": "18af0e67-10b6-4a2e-84ee-39e79069801f",
+          "name": "commande_confirmee",
+          "description": "Commande confirmée",
+          "ranking": 6,
+          "visibleFor": 1,
+          "editableBy": 3,
+          "color": "43a047",
+          "requirements": null,
+          "transitions": [
+            {
+              "id": "4da94ae8-cfbc-444d-b174-219c28f551fd",
+              "actionName": "prepare_shipping",
+              "fromStateId": "18af0e67-10b6-4a2e-84ee-39e79069801f",
+              "toStateId": "8a948c66-1ab7-4433-aeb0-94219125d134"
+            }
+          ],
+          "situations": []
+        },
+        {
+          "id": "f1a05b54-35d9-45e0-b5c1-ed6a7a81ae87",
+          "name": "en_preparation",
+          "description": "En préparation",
+          "ranking": 7,
+          "visibleFor": 1,
+          "editableBy": 3,
+          "color": "1e88e5",
+          "requirements": [
+            "only_refund"
+          ],
+          "transitions": [
+            {
+              "id": "c0b13fe4-b5e0-447c-a5e6-72fb53d620fa",
+              "actionName": "process",
+              "fromStateId": "f1a05b54-35d9-45e0-b5c1-ed6a7a81ae87",
+              "toStateId": "8a948c66-1ab7-4433-aeb0-94219125d134"
+            }
+          ],
+          "situations": []
+        },
+        {
+          "id": "8a948c66-1ab7-4433-aeb0-94219125d134",
+          "name": "pret_a_expedier",
+          "description": "Prêt à expédier",
+          "ranking": 8,
+          "visibleFor": 3,
+          "editableBy": 3,
+          "color": "0288d1",
+          "requirements": null,
+          "transitions": [
+            {
+              "id": "29caecaa-33cc-49b8-86a1-50a85ca9cc4a",
+              "actionName": "confirm_partner",
+              "fromStateId": "8a948c66-1ab7-4433-aeb0-94219125d134",
+              "toStateId": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f"
+            },
+            {
+              "id": "0400d5f9-47e9-4247-90f0-d7268f84954c",
+              "actionName": "confirm_office",
+              "fromStateId": "8a948c66-1ab7-4433-aeb0-94219125d134",
+              "toStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd"
+            }
+          ],
+          "situations": []
+        },
+        {
+          "id": "abe82977-bc6b-4c89-9553-d2ced1e635dd",
+          "name": "confirme_au_bureau",
+          "description": "Confirmé au bureau",
+          "ranking": 9,
+          "visibleFor": 15,
+          "editableBy": 2,
+          "color": "6a1b9a",
+          "requirements": [
+            "show_admin_agent"
+          ],
+          "transitions": [
+            {
+              "id": "eecf4ef1-e6ac-4dd5-94d3-07b33129692d",
+              "actionName": "en_attente_fournisseur",
+              "fromStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd",
+              "toStateId": "93eb7fca-ebe6-4233-a9a6-69c8ba0f93db"
+            },
+            {
+              "id": "6331d00e-3dba-41d5-9309-2da76b3e0633",
+              "actionName": "dispatch_vers_wilaya",
+              "fromStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd",
+              "toStateId": "66ebba7f-026c-46a9-8c9a-beef756cb84b"
+            },
+            {
+              "id": "7c813a23-38a5-4004-824f-68c05ca6d643",
+              "actionName": "deliver",
+              "fromStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd",
+              "toStateId": "8359ea70-5d8d-4f87-b4cb-7333fdb083bd"
+            },
+            {
+              "id": "2bbde134-ea78-4201-a24c-9f2cb1203411",
+              "actionName": "en_livraison",
+              "fromStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd",
+              "toStateId": "22335295-79af-458b-8663-beea6b3ac5e2"
+            },
+            {
+              "id": "4edb1747-5740-4586-8c21-a7b2b40fc56d",
+              "actionName": "dispatch",
+              "fromStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd",
+              "toStateId": "9372c116-097f-42e4-bede-0946f52c5e6d"
+            },
+            {
+              "id": "ae203261-95d3-44b4-b7e1-a9d590594982",
+              "actionName": "Remboursement retourne",
+              "fromStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd",
+              "toStateId": "a4f79a82-d169-4d6d-9b43-f3db462a2b07"
+            },
+            {
+              "id": "8b4d9c1e-bd46-46cc-b890-b8374f50262f",
+              "actionName": "confirm_office",
+              "fromStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd",
+              "toStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd"
+            },
+            {
+              "id": "b4e41e8f-7c80-4c56-92fb-d0c3a3ea89ae",
+              "actionName": "reinjecter_dans_stock",
+              "fromStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd",
+              "toStateId": "31c0a76d-628e-46e6-a9ce-c6db3fba7f11"
+            }
+          ],
+          "situations": [
+            {
+              "id": "ba5db7c7-7e5a-4543-b31c-a16d006dcd93",
+              "name": "En attente du client",
+              "slug": "en_attente_du_client",
+              "description": "En attente du client",
+              "order": 1,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "simple",
+              "metadataConfiguration": null
+            },
+            {
+              "id": "9e2cdf92-af2e-48e3-b6d7-f42db5556bf0",
+              "name": "Ne répond pas 1",
+              "slug": "ne_repond_pas_1",
+              "description": "Ne réponds pas 1",
+              "order": 1,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            },
+            {
+              "id": "aefc38c5-e1f4-4b52-a98e-2b76de6aaf21",
+              "name": "Ne répond pas 2",
+              "slug": "ne_repond_pas_2",
+              "description": "Ne réponds pas 2",
+              "order": 2,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            },
+            {
+              "id": "7a7c125e-90e9-4c05-a59a-17e97267a377",
+              "name": "Ne répond pas 3",
+              "slug": "ne_repond_pas_3",
+              "description": "Ne réponds pas 3",
+              "order": 3,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            },
+            {
+              "id": "fa18db3c-4df0-4d08-a181-614a1b903abf",
+              "name": "Appel téléphonique",
+              "slug": "appel_telephonique",
+              "description": "Appel téléphonique",
+              "order": 4,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "simple",
+              "metadataConfiguration": null
+            },
+            {
+              "id": "c7961958-951b-4c23-ac2f-fdee9fd6a013",
+              "name": "SMS envoyé",
+              "slug": "sms_envoye",
+              "description": "SMS envoyé",
+              "order": 5,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "simple",
+              "metadataConfiguration": null
+            },
+            {
+              "id": "073140e1-1f00-4f26-a45a-7f04984ece72",
+              "name": "Reporté à une date ultérieure",
+              "slug": "reporter_a_une_date_ulterieure",
+              "description": "Reporté à une date ultérieure",
+              "order": 6,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "date_selection",
+              "metadataConfiguration": {
+                "type": "date_selection",
+                "required": true,
+                "fields": {
+                  "scheduledDate": {
+                    "type": "datetime",
+                    "required": true
+                  },
+                  "reason": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 200
+                  }
+                }
+              }
+            },
+            {
+              "id": "e568ffe1-7112-478c-8ba0-d48b2f7cddb3",
+              "name": "Changement bureau",
+              "slug": "changement_stopdesk",
+              "description": "Changement de point de collecte",
+              "order": 7,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "stopdesk_selection",
+              "metadataConfiguration": {
+                "type": "stopdesk_selection",
+                "required": true,
+                "fields": {
+                  "hubId": {
+                    "type": "guid",
+                    "required": true
+                  },
+                  "hubName": {
+                    "type": "string",
+                    "required": true
+                  },
+                  "hubCityTerritoryId": {
+                    "type": "guid",
+                    "required": true
+                  }
+                }
+              }
+            },
+            {
+              "id": "0e376c6c-eb2c-4b8d-832a-b45ad17c94b6",
+              "name": "Commande annulée",
+              "slug": "commande_anullee",
+              "description": "Commande annulée",
+              "order": 8,
+              "requirements": null,
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f",
+          "name": "confirme_chez_partenaire",
+          "description": "Confirmé chez le partenaire",
+          "ranking": 9,
+          "visibleFor": 2,
+          "editableBy": 2,
+          "color": "5e35b1",
+          "requirements": [
+            "show_admin_agent"
+          ],
+          "transitions": [
+            {
+              "id": "f6071829-3a4b-4d5e-c6f7-08192a3b4c6d",
+              "actionName": "en_attente_fournisseur",
+              "fromStateId": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f",
+              "toStateId": "93eb7fca-ebe6-4233-a9a6-69c8ba0f93db"
+            },
+            {
+              "id": "f8c3a1b2-4d5e-6f70-8a9b-0c1d2e3f4a5b",
+              "actionName": "confirm_office",
+              "fromStateId": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f",
+              "toStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd"
+            },
+            {
+              "id": "962f2f8d-fec4-4d21-9525-0e17be29df53",
+              "actionName": "dispatch_vers_wilaya",
+              "fromStateId": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f",
+              "toStateId": "66ebba7f-026c-46a9-8c9a-beef756cb84b"
+            },
+            {
+              "id": "18293a4b-5c6d-4f70-e819-2a3b4c5d6e8f",
+              "actionName": "reinjecter_dans_stock",
+              "fromStateId": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f",
+              "toStateId": "31c0a76d-628e-46e6-a9ce-c6db3fba7f11"
+            },
+            {
+              "id": "c3d4e5f6-7081-4a2b-9c3d-4e5f60718293",
+              "actionName": "en_livraison",
+              "fromStateId": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f",
+              "toStateId": "22335295-79af-458b-8663-beea6b3ac5e2"
+            },
+            {
+              "id": "9f7dbf7d-2011-4bc5-825f-b4e66b53e8bb",
+              "actionName": "dispatch",
+              "fromStateId": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f",
+              "toStateId": "9372c116-097f-42e4-bede-0946f52c5e6d"
+            },
+            {
+              "id": "d4e5f607-1829-4b3c-a4d5-e6f708192a4b",
+              "actionName": "deliver",
+              "fromStateId": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f",
+              "toStateId": "8359ea70-5d8d-4f87-b4cb-7333fdb083bd"
+            },
+            {
+              "id": "e5f60718-293a-4c4d-b5e6-f708192a3b5c",
+              "actionName": "Remboursement retourne",
+              "fromStateId": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f",
+              "toStateId": "a4f79a82-d169-4d6d-9b43-f3db462a2b07"
+            }
+          ],
+          "situations": [
+            {
+              "id": "f10a1b2c-3d4e-5f60-a1b2-c3d4e5f60001",
+              "name": "En attente du client",
+              "slug": "en_attente_du_client",
+              "description": "En attente du client",
+              "order": 1,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "simple",
+              "metadataConfiguration": null
+            },
+            {
+              "id": "f10a1b2c-3d4e-5f60-a1b2-c3d4e5f60002",
+              "name": "Ne répond pas 1",
+              "slug": "ne_repond_pas_1",
+              "description": "Ne réponds pas 1",
+              "order": 1,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            },
+            {
+              "id": "f10a1b2c-3d4e-5f60-a1b2-c3d4e5f60003",
+              "name": "Ne répond pas 2",
+              "slug": "ne_repond_pas_2",
+              "description": "Ne réponds pas 2",
+              "order": 2,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            },
+            {
+              "id": "f10a1b2c-3d4e-5f60-a1b2-c3d4e5f60004",
+              "name": "Ne répond pas 3",
+              "slug": "ne_repond_pas_3",
+              "description": "Ne réponds pas 3",
+              "order": 3,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            },
+            {
+              "id": "f10a1b2c-3d4e-5f60-a1b2-c3d4e5f60005",
+              "name": "Appel téléphonique",
+              "slug": "appel_telephonique",
+              "description": "Appel téléphonique",
+              "order": 4,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "simple",
+              "metadataConfiguration": null
+            },
+            {
+              "id": "f10a1b2c-3d4e-5f60-a1b2-c3d4e5f60006",
+              "name": "SMS envoyé",
+              "slug": "sms_envoye",
+              "description": "SMS envoyé",
+              "order": 5,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "simple",
+              "metadataConfiguration": null
+            },
+            {
+              "id": "f10a1b2c-3d4e-5f60-a1b2-c3d4e5f60007",
+              "name": "Reporté à une date ultérieure",
+              "slug": "reporter_a_une_date_ulterieure",
+              "description": "Reporté à une date ultérieure",
+              "order": 6,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "date_selection",
+              "metadataConfiguration": {
+                "type": "date_selection",
+                "required": true,
+                "fields": {
+                  "scheduledDate": {
+                    "type": "datetime",
+                    "required": true
+                  },
+                  "reason": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 200
+                  }
+                }
+              }
+            },
+            {
+              "id": "f10a1b2c-3d4e-5f60-a1b2-c3d4e5f60008",
+              "name": "Changement bureau",
+              "slug": "changement_stopdesk",
+              "description": "Changement de point de collecte",
+              "order": 7,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "stopdesk_selection",
+              "metadataConfiguration": {
+                "type": "stopdesk_selection",
+                "required": true,
+                "fields": {
+                  "hubId": {
+                    "type": "guid",
+                    "required": true
+                  },
+                  "hubName": {
+                    "type": "string",
+                    "required": true
+                  },
+                  "hubCityTerritoryId": {
+                    "type": "guid",
+                    "required": true
+                  }
+                }
+              }
+            },
+            {
+              "id": "f10a1b2c-3d4e-5f60-a1b2-c3d4e5f60009",
+              "name": "Commande annulée",
+              "slug": "commande_anullee",
+              "description": "Commande annulée",
+              "order": 8,
+              "requirements": null,
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "a4f79a82-d169-4d6d-9b43-f3db462a2b07",
+          "name": "remboursement_reinjecte",
+          "description": "Remboursement Reinjecte",
+          "ranking": 10,
+          "visibleFor": 7,
+          "editableBy": 2,
+          "color": "6a1b9a",
+          "requirements": [
+            "only_return_refund"
+          ],
+          "transitions": [],
+          "situations": []
+        },
+        {
+          "id": "9372c116-097f-42e4-bede-0946f52c5e6d",
+          "name": "dispatch",
+          "description": "Dispatch dans la même wilaya",
+          "ranking": 11,
+          "visibleFor": 7,
+          "editableBy": 2,
+          "color": "c2185b",
+          "requirements": [
+            "show_admin_agent",
+            "assign_arrival_hub",
+            "only_hub",
+            "hide_for_stopdesk",
+            "restrict_hub_city"
+          ],
+          "transitions": [
+            {
+              "id": "b4d7b6ef-e1ea-4e4d-9f0d-247e4ec005ed",
+              "actionName": "confirm_partner",
+              "fromStateId": "9372c116-097f-42e4-bede-0946f52c5e6d",
+              "toStateId": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f"
+            },
+            {
+              "id": "1ee6ebc6-3f1d-4e14-ac0c-f622925340ad",
+              "actionName": "confirm_office",
+              "fromStateId": "9372c116-097f-42e4-bede-0946f52c5e6d",
+              "toStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd"
+            }
+          ],
+          "situations": []
+        },
+        {
+          "id": "66ebba7f-026c-46a9-8c9a-beef756cb84b",
+          "name": "vers_wilaya",
+          "description": "Dispatch dans une autre wilaya",
+          "ranking": 12,
+          "visibleFor": 15,
+          "editableBy": 2,
+          "color": "d32f2f",
+          "requirements": [
+            "show_admin_agent",
+            "hide_for_stopdesk"
+          ],
+          "transitions": [
+            {
+              "id": "ca6ed072-5952-4ae6-be8f-50cf5a0e23c8",
+              "actionName": "confirm_partner",
+              "fromStateId": "66ebba7f-026c-46a9-8c9a-beef756cb84b",
+              "toStateId": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f"
+            },
+            {
+              "id": "975e7ec2-6b0b-4af5-8d26-f7fc688c8a66",
+              "actionName": "confirm_office",
+              "fromStateId": "66ebba7f-026c-46a9-8c9a-beef756cb84b",
+              "toStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd"
+            }
+          ],
+          "situations": []
+        },
+        {
+          "id": "22335295-79af-458b-8663-beea6b3ac5e2",
+          "name": "en_livraison",
+          "description": "En livraison",
+          "ranking": 13,
+          "visibleFor": 15,
+          "editableBy": 2,
+          "color": "ff6f00",
+          "requirements": [
+            "assign_delivery_person",
+            "show_admin_agent",
+            "restrict_hub_city",
+            "hide_for_stopdesk"
+          ],
+          "transitions": [
+            {
+              "id": "86e9b837-6d27-4194-9522-c36c130e70ef",
+              "actionName": "out_for_delivery",
+              "fromStateId": "22335295-79af-458b-8663-beea6b3ac5e2",
+              "toStateId": "95bc5a68-03f4-497d-8c96-81c4d0ff14ae"
+            }
+          ],
+          "situations": []
+        },
+        {
+          "id": "56a41e8c-63f8-459a-a3c2-f61d3964466b",
+          "name": "en_attente_dechange",
+          "description": "En attente d'échange",
+          "ranking": 14,
+          "visibleFor": 7,
+          "editableBy": 2,
+          "color": "ff6f00",
+          "requirements": [
+            "only_exchange"
+          ],
+          "transitions": [
+            {
+              "id": "d8d33d3e-c812-459b-a45a-d79829776dfd",
+              "actionName": "recuperation_colis",
+              "fromStateId": "56a41e8c-63f8-459a-a3c2-f61d3964466b",
+              "toStateId": "4bfb2bfd-506a-4f51-9354-21e4adf3e8cc"
+            }
+          ],
+          "situations": []
+        },
+        {
+          "id": "4bfb2bfd-506a-4f51-9354-21e4adf3e8cc",
+          "name": "colis_recupere",
+          "description": "Colis récupéré",
+          "ranking": 15,
+          "visibleFor": 15,
+          "editableBy": 6,
+          "color": "ff6f00",
+          "requirements": [
+            "only_exchange"
+          ],
+          "transitions": [
+            {
+              "id": "7e0fd048-a7c5-46e3-80d9-22e2dae6ff83",
+              "actionName": "retour_colis_echange",
+              "fromStateId": "4bfb2bfd-506a-4f51-9354-21e4adf3e8cc",
+              "toStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd"
+            },
+            {
+              "id": "3a4b5c6d-7e8f-4192-0a3b-4c5d6e7f8a01",
+              "actionName": "retour_colis_echange",
+              "fromStateId": "4bfb2bfd-506a-4f51-9354-21e4adf3e8cc",
+              "toStateId": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f"
+            }
+          ],
+          "situations": []
+        },
+        {
+          "id": "3a7b9c2d-4e5f-4a8b-9c0d-1e2f3a4b5c6d",
+          "name": "retour_sous_traitant",
+          "description": "Retour au sous-traitant",
+          "ranking": 16,
+          "visibleFor": 7,
+          "editableBy": 2,
+          "color": "ff6f00",
+          "requirements": [
+            "only_return_exchange"
+          ],
+          "transitions": [
+            {
+              "id": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
+              "actionName": "confirm_partner",
+              "fromStateId": "3a7b9c2d-4e5f-4a8b-9c0d-1e2f3a4b5c6d",
+              "toStateId": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f"
+            }
+          ],
+          "situations": []
+        },
+        {
+          "id": "93eb7fca-ebe6-4233-a9a6-69c8ba0f93db",
+          "name": "attente_recuperation_fournisseur",
+          "description": "En attente récupération fournisseur",
+          "ranking": 17,
+          "visibleFor": 7,
+          "editableBy": 2,
+          "color": "ff6f00",
+          "requirements": [
+            "only_return_exchange"
+          ],
+          "transitions": [
+            {
+              "id": "40ba2b23-5886-4c13-9aef-8cd773dfc376",
+              "actionName": "recuperer",
+              "fromStateId": "93eb7fca-ebe6-4233-a9a6-69c8ba0f93db",
+              "toStateId": "66aa492f-d40a-4727-a20c-a4fd690e7486"
+            }
+          ],
+          "situations": []
+        },
+        {
+          "id": "31c0a76d-628e-46e6-a9ce-c6db3fba7f11",
+          "name": "reinjecte_dans_stock",
+          "description": "Réinjecté dans le stock",
+          "ranking": 18,
+          "visibleFor": 7,
+          "editableBy": 2,
+          "color": "4caf50",
+          "requirements": [
+            "only_for_warehouse_stock",
+            "only_return_exchange"
+          ],
+          "transitions": [],
+          "situations": []
+        },
+        {
+          "id": "66aa492f-d40a-4727-a20c-a4fd690e7486",
+          "name": "recupere_par_fournisseur",
+          "description": "Récupéré par fournisseur",
+          "ranking": 19,
+          "visibleFor": 7,
+          "editableBy": 2,
+          "color": "ff6f00",
+          "requirements": [
+            "only_for_local_stock",
+            "only_return_exchange"
+          ],
+          "transitions": [],
+          "situations": []
+        },
+        {
+          "id": "95bc5a68-03f4-497d-8c96-81c4d0ff14ae",
+          "name": "sortie_en_livraison",
+          "description": "Sortie en livraison",
+          "ranking": 20,
+          "visibleFor": 15,
+          "editableBy": 2,
+          "color": "ff6f00",
+          "requirements": [
+            "show_admin_agent",
+            "assign_delivery_person"
+          ],
+          "transitions": [
+            {
+              "id": "293a4b5c-6d7e-4081-f92a-3b4c5d6e7f90",
+              "actionName": "retour",
+              "fromStateId": "95bc5a68-03f4-497d-8c96-81c4d0ff14ae",
+              "toStateId": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f"
+            },
+            {
+              "id": "e5a44cdf-d85f-4828-a328-72a59bff1587",
+              "actionName": "retour",
+              "fromStateId": "95bc5a68-03f4-497d-8c96-81c4d0ff14ae",
+              "toStateId": "abe82977-bc6b-4c89-9553-d2ced1e635dd"
+            },
+            {
+              "id": "525800da-2540-4f53-b8ed-9c4132d29ca9",
+              "actionName": "deliver",
+              "fromStateId": "95bc5a68-03f4-497d-8c96-81c4d0ff14ae",
+              "toStateId": "8359ea70-5d8d-4f87-b4cb-7333fdb083bd"
+            }
+          ],
+          "situations": [
+            {
+              "id": "57a2e1f2-4745-4367-85db-4bc060c46a5a",
+              "name": "Ne répond pas 1",
+              "slug": "ne_repond_pas_1",
+              "description": "Ne réponds pas 1",
+              "order": 1,
+              "requirements": null,
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            },
+            {
+              "id": "5e180f3c-56b6-4095-a093-cff6943eef06",
+              "name": "Ne répond pas 2",
+              "slug": "ne_repond_pas_2",
+              "description": "Ne réponds pas 2",
+              "order": 2,
+              "requirements": null,
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            },
+            {
+              "id": "7c052c47-d9a0-459b-b0d7-9da634abed6b",
+              "name": "Ne répond pas 3",
+              "slug": "ne_repond_pas_3",
+              "description": "Ne réponds pas 3",
+              "order": 3,
+              "requirements": null,
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            },
+            {
+              "id": "c48078bf-0f72-4c62-af6f-2861c6062b46",
+              "name": "Commune erronée",
+              "slug": "commune_erronee",
+              "description": "Commune erronée",
+              "order": 4,
+              "requirements": null,
+              "metadataType": "location_selection",
+              "metadataConfiguration": {
+                "type": "location_selection",
+                "required": true,
+                "fields": {
+                  "districtTerritoryId": {
+                    "type": "guid",
+                    "required": true
+                  },
+                  "districtName": {
+                    "type": "string",
+                    "required": true
+                  }
+                }
+              }
+            },
+            {
+              "id": "557ca0da-7562-41c5-a5d8-cdf110be1d1e",
+              "name": "Appel téléphonique",
+              "slug": "appel_telephonique",
+              "description": "Appel téléphonique",
+              "order": 4,
+              "requirements": [
+                "only_mobile"
+              ],
+              "metadataType": "simple",
+              "metadataConfiguration": null
+            },
+            {
+              "id": "8a3e123e-6acc-4a2d-a56f-915e3a502c90",
+              "name": "SMS envoyé",
+              "slug": "sms_envoye",
+              "description": "SMS envoyé",
+              "order": 5,
+              "requirements": [
+                "only_mobile"
+              ],
+              "metadataType": "simple",
+              "metadataConfiguration": null
+            },
+            {
+              "id": "fdbf3755-fb23-4f74-9516-959365c8adac",
+              "name": "Reporté à une date ultérieure",
+              "slug": "reporter_a_une_date_ulterieure",
+              "description": "Reporté à une date ultérieure",
+              "order": 5,
+              "requirements": null,
+              "metadataType": "date_selection",
+              "metadataConfiguration": {
+                "type": "date_selection",
+                "required": true,
+                "fields": {
+                  "scheduledDate": {
+                    "type": "datetime",
+                    "required": true
+                  },
+                  "reason": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 200
+                  }
+                }
+              }
+            },
+            {
+              "id": "4d4415a5-2e24-46e1-ad66-d9c245eb92a6",
+              "name": "Rendez-vous client programmé",
+              "slug": "rendez-vous-client",
+              "description": "Rendez-vous client programmé",
+              "order": 6,
+              "requirements": null,
+              "metadataType": "date_selection",
+              "metadataConfiguration": {
+                "type": "date_selection",
+                "required": true,
+                "fields": {
+                  "scheduledDate": {
+                    "type": "datetime",
+                    "required": true
+                  },
+                  "reason": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 200
+                  }
+                }
+              }
+            },
+            {
+              "id": "d5447425-8ceb-469c-ae46-3941ded999f7",
+              "name": "Commande annulée",
+              "slug": "commande_anullee",
+              "description": "Commande annulée",
+              "order": 7,
+              "requirements": null,
+              "metadataType": "comment",
+              "metadataConfiguration": {
+                "type": "comment",
+                "required": false,
+                "fields": {
+                  "comment": {
+                    "type": "string",
+                    "required": false,
+                    "maxLength": 250
+                  }
+                }
+              }
+            },
+            {
+              "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+              "name": "Changement bureau",
+              "slug": "changement_stopdesk",
+              "description": "Changement de point de collecte",
+              "order": 8,
+              "requirements": [
+                "only_for_stopdesk"
+              ],
+              "metadataType": "stopdesk_selection",
+              "metadataConfiguration": {
+                "type": "stopdesk_selection",
+                "required": true,
+                "fields": {
+                  "hubId": {
+                    "type": "guid",
+                    "required": true
+                  },
+                  "hubName": {
+                    "type": "string",
+                    "required": true
+                  },
+                  "hubCityTerritoryId": {
+                    "type": "guid",
+                    "required": true
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "8359ea70-5d8d-4f87-b4cb-7333fdb083bd",
+          "name": "livre",
+          "description": "Livré",
+          "ranking": 21,
+          "visibleFor": 15,
+          "editableBy": 6,
+          "color": "388e3c",
+          "requirements": [
+            "show_admin_agent",
+            "restrict_hub_city"
+          ],
+          "transitions": [
+            {
+              "id": "d9b83913-0f48-49b7-b1f4-fef115d2cc2f",
+              "actionName": "receive_payment",
+              "fromStateId": "8359ea70-5d8d-4f87-b4cb-7333fdb083bd",
+              "toStateId": "f34dfc2c-ecfe-4e06-9a19-430d2d0b27b9"
+            }
+          ],
+          "situations": []
+        },
+        {
+          "id": "f34dfc2c-ecfe-4e06-9a19-430d2d0b27b9",
+          "name": "encaisse",
+          "description": "Encaissé",
+          "ranking": 22,
+          "visibleFor": 15,
+          "editableBy": 2,
+          "color": "00796b",
+          "requirements": [
+            "show_admin_agent"
+          ],
+          "transitions": [
+            {
+              "id": "bd9e1457-572e-45a6-9b8c-5d840269ec0a",
+              "actionName": "recover",
+              "fromStateId": "f34dfc2c-ecfe-4e06-9a19-430d2d0b27b9",
+              "toStateId": "5f0c2807-6565-4dd3-8fe2-23b00b6cc8bd"
+            }
+          ],
+          "situations": []
+        },
+        {
+          "id": "5f0c2807-6565-4dd3-8fe2-23b00b6cc8bd",
+          "name": "recouvert",
+          "description": "Recouvert",
+          "ranking": 23,
+          "visibleFor": 7,
+          "editableBy": 2,
+          "color": "00796b",
+          "requirements": [
+            "show_admin_agent"
+          ],
+          "transitions": [],
+          "situations": []
+        }
+      ]
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 100,
+  "totalCount": 1,
+  "totalPages": 1,
+  "hasPrevious": false,
+  "hasNext": false
+}

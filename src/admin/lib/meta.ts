@@ -1,36 +1,7 @@
-import type { OrderStatus } from "@/lib/api-types";
+import type { Tone } from "./labels-fr";
 
-export type Tone = "neutral" | "green" | "amber" | "red" | "blue" | "violet";
-
-export const ORDER_STATUS: Record<OrderStatus, { label: string; tone: Tone; hint: string }> = {
-  pending: { label: "En attente", tone: "amber", hint: "Passée, en attente de confirmation" },
-  confirmed: { label: "Confirmée", tone: "blue", hint: "Confirmée avec le client" },
-  packed: { label: "Préparée", tone: "violet", hint: "Prête à remettre au transporteur" },
-  shipped: { label: "Expédiée", tone: "blue", hint: "Chez le transporteur" },
-  out_for_delivery: { label: "En livraison", tone: "blue", hint: "En route vers le client" },
-  delivered: { label: "Livrée", tone: "green", hint: "Livrée, paiement encaissé" },
-  cancelled: { label: "Annulée", tone: "neutral", hint: "Annulée ; stock réintégré" },
-  returned: { label: "Retournée", tone: "red", hint: "Retournée ; stock réintégré" },
-};
-export const ORDER_STATUSES = Object.keys(ORDER_STATUS) as OrderStatus[];
-
-/** Verb used on the action button that moves an order INTO this status. */
-export const TRANSITION_VERB: Record<OrderStatus, string> = {
-  pending: "Rouvrir",
-  confirmed: "Confirmer",
-  packed: "Marquer préparée",
-  shipped: "Expédier",
-  out_for_delivery: "Mettre en livraison",
-  delivered: "Marquer livrée",
-  cancelled: "Annuler la commande",
-  returned: "Marquer retournée",
-};
-
-export const PAYMENT_STATUS: Record<string, { label: string; tone: Tone }> = {
-  unpaid: { label: "Non payée", tone: "neutral" },
-  paid: { label: "Payée", tone: "green" },
-  refunded: { label: "Remboursée", tone: "red" },
-};
+// Order / payment / settlement / courier labels live in labels-fr.ts (single source).
+export { ORDER_STATUS, ORDER_STATUSES, TRANSITION_VERB, PAYMENT_STATUS, type Tone } from "./labels-fr";
 
 export const PRODUCT_STATUS: Record<string, { label: string; tone: Tone }> = {
   active: { label: "Actif", tone: "green" },
@@ -66,6 +37,12 @@ export const PERMISSION_LABEL: Record<string, string> = {
   "audit:read": "Consulter le journal d’audit",
   "users:manage_roles": "Modifier les rôles",
   "settings:manage": "Transporteurs et outils système",
+  "marketing:read": "Consulter les performances publicitaires",
+  "marketing:write": "Configurer l’intégration Meta",
+  "finance:read": "Consulter coûts, versements et rentabilité",
+  "finance:write": "Saisir coûts, taux de change et versements",
+  "integrations:manage": "Gérer les identifiants des intégrations et le mappage des statuts",
+  "automation:manage": "Gérer les règles d’automatisation",
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -100,6 +77,35 @@ const ACTION_LABEL: Record<string, string> = {
   "carrier.delete": "Transporteur supprimé",
   "system.purge_carts": "Paniers abandonnés purgés",
   "newsletter.export": "Abonnés exportés",
+  "integration.credentials_set": "Identifiants d’intégration enregistrés",
+  "integration.credentials_revoked": "Identifiants d’intégration supprimés",
+  "integration.settings": "Paramètres d’intégration modifiés",
+  "courier.catalog_imported": "Catalogue de statuts transporteur importé",
+  "courier.mapping_version": "Mappage des statuts transporteur modifié",
+  "ad_account.create": "Compte publicitaire ajouté",
+  "ad_account.currency": "Devise du compte publicitaire modifiée",
+  "fx_rate.create": "Taux de change ajouté",
+  "fx_rate.correct": "Taux de change corrigé",
+  "product_cost.create": "Coût produit enregistré",
+  "order_cost.override": "Coût de commande corrigé",
+  "courier_fee.create": "Tarif transporteur enregistré",
+  "courier_charge.create": "Frais transporteur enregistré",
+  "courier_charge.void": "Frais transporteur annulé",
+  "transfer.create": "Versement enregistré",
+  "transfer.allocate": "Versement affecté à une commande",
+  "transfer.allocation_reverse": "Affectation de versement annulée",
+  "settlement.close": "Versement de commande clôturé",
+  "settlement_import.create": "Fichier de versements importé",
+  "courier_field.interpret": "Interprétation d’un champ transporteur enregistrée",
+  "expense.create": "Dépense enregistrée",
+  "expense.void": "Dépense annulée",
+  "finance.profit_run": "Bénéfice net calculé",
+  "intelligence.run": "Analyse d’intelligence lancée",
+  "intelligence.settings": "Réglages de l’analyse modifiés",
+  "recommendation.status": "Statut d’une recommandation modifié",
+  "automation.settings": "Réglages d’automatisation modifiés",
+  "automation.override": "Publicité exclue de l’automatisation",
+  "automation.override_removed": "Exclusion d’automatisation retirée",
 };
 
 /** "product.bulk_update" → "Produits modifiés en masse" (falls back to a readable form of the key) */

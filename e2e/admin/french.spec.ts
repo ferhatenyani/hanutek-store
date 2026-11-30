@@ -57,7 +57,7 @@ test("every console page, menu and dialog is in French", async ({ page }) => {
     "/admin", "/admin/orders", `/admin/orders/${order}`, "/admin/shipping", "/admin/customers", `/admin/customers/${customer}`,
     "/admin/promotions", "/admin/products", "/admin/products/new", `/admin/products/${product}`, "/admin/inventory",
     "/admin/inventory?tab=ledger", "/admin/categories", "/admin/reviews", "/admin/subscribers", "/admin/team", "/admin/team?tab=roles",
-    "/admin/audit", "/admin/settings", "/admin/settings?tab=system", "/admin/this-page-does-not-exist",
+    "/admin/audit", "/admin/marketing", "/admin/finance", "/admin/intelligence", "/admin/integrations", "/admin/settings", "/admin/settings?tab=system", "/admin/this-page-does-not-exist",
   ];
   const problems: string[] = [];
   const scan = async (label: string) => {

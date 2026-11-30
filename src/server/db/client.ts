@@ -7,7 +7,14 @@ import { Pool } from "pg";
 import { PGlite } from "@electric-sql/pglite";
 import path from "node:path";
 import { mkdirSync } from "node:fs";
-import * as schema from "./schema";
+import * as core from "./schema";
+import * as system from "./schema-system";
+import * as meta from "./schema-meta";
+import * as courier from "./schema-courier";
+import * as finance from "./schema-finance";
+import * as intel from "./schema-intel";
+
+const schema = { ...core, ...system, ...meta, ...courier, ...finance, ...intel };
 import { env } from "../env";
 
 /**

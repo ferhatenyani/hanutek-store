@@ -20,9 +20,9 @@ const TABS = [
   { value: "", label: "Toutes" },
   { value: "pending,confirmed", label: "À confirmer" },
   { value: "packed", label: "À expédier" },
-  { value: "shipped,out_for_delivery", label: "En transit" },
+  { value: "shipped,in_transit,out_for_delivery", label: "En transit" },
   { value: "delivered", label: "Livrées" },
-  { value: "cancelled,returned", label: "Annulées et retournées" },
+  { value: "return_in_progress,returned,cancelled", label: "Retours et annulations" },
 ] as const;
 
 const RANGES = [
@@ -143,7 +143,7 @@ export function OrdersPage() {
               <Menu
                 align="end"
                 label="Changer le statut"
-                items={ORDER_STATUSES.filter((s) => s !== "pending").map((s) => ({ label: TRANSITION_VERB[s], onSelect: () => setBulk(s), danger: s === "cancelled" || s === "returned" }))}
+                items={ORDER_STATUSES.filter((s) => s !== "pending").map((s) => ({ label: TRANSITION_VERB[s], onSelect: () => setBulk(s), danger: s === "cancelled" || s === "returned" || s === "return_in_progress" }))}
                 trigger={(p) => (
                   <Button {...p} size="sm" variant="primary">
                     <ListChecks size={14} /> Changer le statut

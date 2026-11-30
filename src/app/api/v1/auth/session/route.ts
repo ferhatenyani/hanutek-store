@@ -8,6 +8,7 @@ import { getCart } from "@/server/services/cart";
 import { listFavoriteSlugs } from "@/server/services/favorites";
 import { meta, setSessionCookies } from "@/server/lib/route-helpers";
 import type { SessionDTO } from "@/lib/api-types";
+import { getSettings } from "@/server/integrations/store";
 
 /**
  * Session bootstrap: one request on app load returns user, cart and
@@ -41,7 +42,10 @@ export const POST = route({ auth: "none" }, async (ctx) => {
 
   const user = userId ? await getUserDTO(userId) : null;
   const owner = user ? { userId: user.id } : { guestToken: ctx.cookie(COOKIE.cart) ?? null };
-  const [cart, favorites] = await Promise.all([getCart(owner), user ? listFavoriteSlugs(user.id) : Promise.resolve([])]);
-  const body: SessionDTO = { user, cart, favorites, features: { google: googleEnabled() } };
+  const [cart, favorites, metaSettings] = await Promise.all([getCart(owner), user ? listFavoriteSlugs(user.id) : Promise.resolve([]), getSettings("meta")]);
+  // the Pixel id is public; the browser still loads the Pixel only after the visitor's consent
+  const metaPixelId = metaSettings.config.pixelEnabled && metaSettings.config.pixelId ? metaSettings.config.pixelId : null;
+  const metaCapi = Boolean(metaSettings.config.capiEnabled && metaSettings.config.pixelId);
+  const body: SessionDTO = { user, cart, favorites, features: { google: googleEnabled(), metaPixelId, metaCapi } };
   return body;
 });

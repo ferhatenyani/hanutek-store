@@ -1,0 +1,619 @@
+{
+  "source": "POST https://api.zrexpress.app/api/v1/workflows/search (read-only)",
+  "retrievedAt": "2026-11-29",
+  "tenant": "reference tenant from C:/Users/MyHomehP/Desktop/work/old/EL (NOT yet verified against the hanutek ZR account)",
+  "workflow": {
+    "id": "9983ea99-3e80-44a1-8853-a3516c911130",
+    "name": "New Delivery Workflow",
+    "isDefault": true
+  },
+  "states": [
+    {
+      "name": "commande_recue",
+      "label": "Commande reçue",
+      "id": "8ce66a55-5001-436a-97ec-86daecffcca8",
+      "ranking": 1,
+      "requirements": [],
+      "transitions": [
+        {
+          "to": "pret_a_expedier",
+          "action": "process"
+        },
+        {
+          "to": "appel_confirmation",
+          "action": "process"
+        },
+        {
+          "to": "commande_confirmee",
+          "action": "process"
+        },
+        {
+          "to": "en_traitement",
+          "action": "process"
+        }
+      ],
+      "situations": []
+    },
+    {
+      "name": "en_traitement",
+      "label": "Commande en traitement",
+      "id": "0cc183e6-b834-42ec-a82e-50b32a5e2477",
+      "ranking": 2,
+      "requirements": [],
+      "transitions": [
+        {
+          "to": "pret_a_expedier",
+          "action": "call_attempt_1"
+        },
+        {
+          "to": "commande_confirmee",
+          "action": "call_attempt_1"
+        },
+        {
+          "to": "appel_confirmation",
+          "action": "call_attempt_1"
+        }
+      ],
+      "situations": []
+    },
+    {
+      "name": "appel_confirmation",
+      "label": "Appel de confirmation",
+      "id": "5a6a48b4-19f5-4a73-baf6-e41b08f4564d",
+      "ranking": 3,
+      "requirements": [],
+      "transitions": [
+        {
+          "to": "pret_a_expedier",
+          "action": "call_attempt_2"
+        },
+        {
+          "to": "commande_confirmee",
+          "action": "call_attempt_2"
+        }
+      ],
+      "situations": [
+        {
+          "slug": "ne_repond_pas_1",
+          "label": "Ne répond pas 1",
+          "metadataType": "comment"
+        },
+        {
+          "slug": "ne_repond_pas_2",
+          "label": "Ne répond pas 2",
+          "metadataType": "comment"
+        },
+        {
+          "slug": "ne_repond_pas_3",
+          "label": "Ne répond pas 3",
+          "metadataType": "comment"
+        },
+        {
+          "slug": "commande_anullee",
+          "label": "Commande annulée",
+          "metadataType": "comment"
+        },
+        {
+          "slug": "injoignable",
+          "label": "Injoignable",
+          "metadataType": "simple"
+        }
+      ]
+    },
+    {
+      "name": "commande_confirmee",
+      "label": "Commande confirmée",
+      "id": "18af0e67-10b6-4a2e-84ee-39e79069801f",
+      "ranking": 6,
+      "requirements": [],
+      "transitions": [
+        {
+          "to": "pret_a_expedier",
+          "action": "prepare_shipping"
+        }
+      ],
+      "situations": []
+    },
+    {
+      "name": "en_preparation",
+      "label": "En préparation",
+      "id": "f1a05b54-35d9-45e0-b5c1-ed6a7a81ae87",
+      "ranking": 7,
+      "requirements": [
+        "only_refund"
+      ],
+      "transitions": [
+        {
+          "to": "pret_a_expedier",
+          "action": "process"
+        }
+      ],
+      "situations": []
+    },
+    {
+      "name": "pret_a_expedier",
+      "label": "Prêt à expédier",
+      "id": "8a948c66-1ab7-4433-aeb0-94219125d134",
+      "ranking": 8,
+      "requirements": [],
+      "transitions": [
+        {
+          "to": "confirme_chez_partenaire",
+          "action": "confirm_partner"
+        },
+        {
+          "to": "confirme_au_bureau",
+          "action": "confirm_office"
+        }
+      ],
+      "situations": []
+    },
+    {
+      "name": "confirme_au_bureau",
+      "label": "Confirmé au bureau",
+      "id": "abe82977-bc6b-4c89-9553-d2ced1e635dd",
+      "ranking": 9,
+      "requirements": [
+        "show_admin_agent"
+      ],
+      "transitions": [
+        {
+          "to": "attente_recuperation_fournisseur",
+          "action": "en_attente_fournisseur"
+        },
+        {
+          "to": "vers_wilaya",
+          "action": "dispatch_vers_wilaya"
+        },
+        {
+          "to": "livre",
+          "action": "deliver"
+        },
+        {
+          "to": "en_livraison",
+          "action": "en_livraison"
+        },
+        {
+          "to": "dispatch",
+          "action": "dispatch"
+        },
+        {
+          "to": "remboursement_reinjecte",
+          "action": "Remboursement retourne"
+        },
+        {
+          "to": "confirme_au_bureau",
+          "action": "confirm_office"
+        },
+        {
+          "to": "reinjecte_dans_stock",
+          "action": "reinjecter_dans_stock"
+        }
+      ],
+      "situations": [
+        {
+          "slug": "en_attente_du_client",
+          "label": "En attente du client",
+          "metadataType": "simple"
+        },
+        {
+          "slug": "ne_repond_pas_1",
+          "label": "Ne répond pas 1",
+          "metadataType": "comment"
+        },
+        {
+          "slug": "ne_repond_pas_2",
+          "label": "Ne répond pas 2",
+          "metadataType": "comment"
+        },
+        {
+          "slug": "ne_repond_pas_3",
+          "label": "Ne répond pas 3",
+          "metadataType": "comment"
+        },
+        {
+          "slug": "appel_telephonique",
+          "label": "Appel téléphonique",
+          "metadataType": "simple"
+        },
+        {
+          "slug": "sms_envoye",
+          "label": "SMS envoyé",
+          "metadataType": "simple"
+        },
+        {
+          "slug": "reporter_a_une_date_ulterieure",
+          "label": "Reporté à une date ultérieure",
+          "metadataType": "date_selection"
+        },
+        {
+          "slug": "changement_stopdesk",
+          "label": "Changement bureau",
+          "metadataType": "stopdesk_selection"
+        },
+        {
+          "slug": "commande_anullee",
+          "label": "Commande annulée",
+          "metadataType": "comment"
+        }
+      ]
+    },
+    {
+      "name": "confirme_chez_partenaire",
+      "label": "Confirmé chez le partenaire",
+      "id": "c2f6897b-31b8-4c4b-9a1f-fd95e87b6d3f",
+      "ranking": 9,
+      "requirements": [
+        "show_admin_agent"
+      ],
+      "transitions": [
+        {
+          "to": "attente_recuperation_fournisseur",
+          "action": "en_attente_fournisseur"
+        },
+        {
+          "to": "confirme_au_bureau",
+          "action": "confirm_office"
+        },
+        {
+          "to": "vers_wilaya",
+          "action": "dispatch_vers_wilaya"
+        },
+        {
+          "to": "reinjecte_dans_stock",
+          "action": "reinjecter_dans_stock"
+        },
+        {
+          "to": "en_livraison",
+          "action": "en_livraison"
+        },
+        {
+          "to": "dispatch",
+          "action": "dispatch"
+        },
+        {
+          "to": "livre",
+          "action": "deliver"
+        },
+        {
+          "to": "remboursement_reinjecte",
+          "action": "Remboursement retourne"
+        }
+      ],
+      "situations": [
+        {
+          "slug": "en_attente_du_client",
+          "label": "En attente du client",
+          "metadataType": "simple"
+        },
+        {
+          "slug": "ne_repond_pas_1",
+          "label": "Ne répond pas 1",
+          "metadataType": "comment"
+        },
+        {
+          "slug": "ne_repond_pas_2",
+          "label": "Ne répond pas 2",
+          "metadataType": "comment"
+        },
+        {
+          "slug": "ne_repond_pas_3",
+          "label": "Ne répond pas 3",
+          "metadataType": "comment"
+        },
+        {
+          "slug": "appel_telephonique",
+          "label": "Appel téléphonique",
+          "metadataType": "simple"
+        },
+        {
+          "slug": "sms_envoye",
+          "label": "SMS envoyé",
+          "metadataType": "simple"
+        },
+        {
+          "slug": "reporter_a_une_date_ulterieure",
+          "label": "Reporté à une date ultérieure",
+          "metadataType": "date_selection"
+        },
+        {
+          "slug": "changement_stopdesk",
+          "label": "Changement bureau",
+          "metadataType": "stopdesk_selection"
+        },
+        {
+          "slug": "commande_anullee",
+          "label": "Commande annulée",
+          "metadataType": "comment"
+        }
+      ]
+    },
+    {
+      "name": "remboursement_reinjecte",
+      "label": "Remboursement Reinjecte",
+      "id": "a4f79a82-d169-4d6d-9b43-f3db462a2b07",
+      "ranking": 10,
+      "requirements": [
+        "only_return_refund"
+      ],
+      "transitions": [],
+      "situations": []
+    },
+    {
+      "name": "dispatch",
+      "label": "Dispatch dans la même wilaya",
+      "id": "9372c116-097f-42e4-bede-0946f52c5e6d",
+      "ranking": 11,
+      "requirements": [
+        "show_admin_agent",
+        "assign_arrival_hub",
+        "only_hub",
+        "hide_for_stopdesk",
+        "restrict_hub_city"
+      ],
+      "transitions": [
+        {
+          "to": "confirme_chez_partenaire",
+          "action": "confirm_partner"
+        },
+        {
+          "to": "confirme_au_bureau",
+          "action": "confirm_office"
+        }
+      ],
+      "situations": []
+    },
+    {
+      "name": "vers_wilaya",
+      "label": "Dispatch dans une autre wilaya",
+      "id": "66ebba7f-026c-46a9-8c9a-beef756cb84b",
+      "ranking": 12,
+      "requirements": [
+        "show_admin_agent",
+        "hide_for_stopdesk"
+      ],
+      "transitions": [
+        {
+          "to": "confirme_chez_partenaire",
+          "action": "confirm_partner"
+        },
+        {
+          "to": "confirme_au_bureau",
+          "action": "confirm_office"
+        }
+      ],
+      "situations": []
+    },
+    {
+      "name": "en_livraison",
+      "label": "En livraison",
+      "id": "22335295-79af-458b-8663-beea6b3ac5e2",
+      "ranking": 13,
+      "requirements": [
+        "assign_delivery_person",
+        "show_admin_agent",
+        "restrict_hub_city",
+        "hide_for_stopdesk"
+      ],
+      "transitions": [
+        {
+          "to": "sortie_en_livraison",
+          "action": "out_for_delivery"
+        }
+      ],
+      "situations": []
+    },
+    {
+      "name": "en_attente_dechange",
+      "label": "En attente d'échange",
+      "id": "56a41e8c-63f8-459a-a3c2-f61d3964466b",
+      "ranking": 14,
+      "requirements": [
+        "only_exchange"
+      ],
+      "transitions": [
+        {
+          "to": "colis_recupere",
+          "action": "recuperation_colis"
+        }
+      ],
+      "situations": []
+    },
+    {
+      "name": "colis_recupere",
+      "label": "Colis récupéré",
+      "id": "4bfb2bfd-506a-4f51-9354-21e4adf3e8cc",
+      "ranking": 15,
+      "requirements": [
+        "only_exchange"
+      ],
+      "transitions": [
+        {
+          "to": "confirme_au_bureau",
+          "action": "retour_colis_echange"
+        },
+        {
+          "to": "confirme_chez_partenaire",
+          "action": "retour_colis_echange"
+        }
+      ],
+      "situations": []
+    },
+    {
+      "name": "retour_sous_traitant",
+      "label": "Retour au sous-traitant",
+      "id": "3a7b9c2d-4e5f-4a8b-9c0d-1e2f3a4b5c6d",
+      "ranking": 16,
+      "requirements": [
+        "only_return_exchange"
+      ],
+      "transitions": [
+        {
+          "to": "confirme_chez_partenaire",
+          "action": "confirm_partner"
+        }
+      ],
+      "situations": []
+    },
+    {
+      "name": "attente_recuperation_fournisseur",
+      "label": "En attente récupération fournisseur",
+      "id": "93eb7fca-ebe6-4233-a9a6-69c8ba0f93db",
+      "ranking": 17,
+      "requirements": [
+        "only_return_exchange"
+      ],
+      "transitions": [
+        {
+          "to": "recupere_par_fournisseur",
+          "action": "recuperer"
+        }
+      ],
+      "situations": []
+    },
+    {
+      "name": "reinjecte_dans_stock",
+      "label": "Réinjecté dans le stock",
+      "id": "31c0a76d-628e-46e6-a9ce-c6db3fba7f11",
+      "ranking": 18,
+      "requirements": [
+        "only_for_warehouse_stock",
+        "only_return_exchange"
+      ],
+      "transitions": [],
+      "situations": []
+    },
+    {
+      "name": "recupere_par_fournisseur",
+      "label": "Récupéré par fournisseur",
+      "id": "66aa492f-d40a-4727-a20c-a4fd690e7486",
+      "ranking": 19,
+      "requirements": [
+        "only_for_local_stock",
+        "only_return_exchange"
+      ],
+      "transitions": [],
+      "situations": []
+    },
+    {
+      "name": "sortie_en_livraison",
+      "label": "Sortie en livraison",
+      "id": "95bc5a68-03f4-497d-8c96-81c4d0ff14ae",
+      "ranking": 20,
+      "requirements": [
+        "show_admin_agent",
+        "assign_delivery_person"
+      ],
+      "transitions": [
+        {
+          "to": "confirme_chez_partenaire",
+          "action": "retour"
+        },
+        {
+          "to": "confirme_au_bureau",
+          "action": "retour"
+        },
+        {
+          "to": "livre",
+          "action": "deliver"
+        }
+      ],
+      "situations": [
+        {
+          "slug": "ne_repond_pas_1",
+          "label": "Ne répond pas 1",
+          "metadataType": "comment"
+        },
+        {
+          "slug": "ne_repond_pas_2",
+          "label": "Ne répond pas 2",
+          "metadataType": "comment"
+        },
+        {
+          "slug": "ne_repond_pas_3",
+          "label": "Ne répond pas 3",
+          "metadataType": "comment"
+        },
+        {
+          "slug": "commune_erronee",
+          "label": "Commune erronée",
+          "metadataType": "location_selection"
+        },
+        {
+          "slug": "appel_telephonique",
+          "label": "Appel téléphonique",
+          "metadataType": "simple"
+        },
+        {
+          "slug": "sms_envoye",
+          "label": "SMS envoyé",
+          "metadataType": "simple"
+        },
+        {
+          "slug": "reporter_a_une_date_ulterieure",
+          "label": "Reporté à une date ultérieure",
+          "metadataType": "date_selection"
+        },
+        {
+          "slug": "rendez-vous-client",
+          "label": "Rendez-vous client programmé",
+          "metadataType": "date_selection"
+        },
+        {
+          "slug": "commande_anullee",
+          "label": "Commande annulée",
+          "metadataType": "comment"
+        },
+        {
+          "slug": "changement_stopdesk",
+          "label": "Changement bureau",
+          "metadataType": "stopdesk_selection"
+        }
+      ]
+    },
+    {
+      "name": "livre",
+      "label": "Livré",
+      "id": "8359ea70-5d8d-4f87-b4cb-7333fdb083bd",
+      "ranking": 21,
+      "requirements": [
+        "show_admin_agent",
+        "restrict_hub_city"
+      ],
+      "transitions": [
+        {
+          "to": "encaisse",
+          "action": "receive_payment"
+        }
+      ],
+      "situations": []
+    },
+    {
+      "name": "encaisse",
+      "label": "Encaissé",
+      "id": "f34dfc2c-ecfe-4e06-9a19-430d2d0b27b9",
+      "ranking": 22,
+      "requirements": [
+        "show_admin_agent"
+      ],
+      "transitions": [
+        {
+          "to": "recouvert",
+          "action": "recover"
+        }
+      ],
+      "situations": []
+    },
+    {
+      "name": "recouvert",
+      "label": "Recouvert",
+      "id": "5f0c2807-6565-4dd3-8fe2-23b00b6cc8bd",
+      "ranking": 23,
+      "requirements": [
+        "show_admin_agent"
+      ],
+      "transitions": [],
+      "situations": []
+    }
+  ]
+}

@@ -18,6 +18,16 @@ export const PERMISSIONS = [
   "users:manage_roles",
   /** Store configuration: carriers, operational tools. */
   "settings:manage",
+  /** Meta advertising data (admin only by default — owner decision 2026-11-29). */
+  "marketing:read",
+  "marketing:write",
+  /** Costs, exchange rates, courier charges, transfers, profitability. */
+  "finance:read",
+  "finance:write",
+  /** Integration credentials (Meta, ZR Express) and courier status mapping. */
+  "integrations:manage",
+  /** Automation rules and switches (automation ships disabled). */
+  "automation:manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 export type Role = "customer" | "staff" | "admin";

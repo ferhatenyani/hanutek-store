@@ -11,8 +11,9 @@ import type { Carrier, OrderDetail } from "../lib/types";
 import { Badge, Button, Card, CardHeader, Details, ErrorState, Field, Input, Mono, PageHeader, Separator, Skeleton, Textarea, Thumb } from "../ui/core";
 import { Dialog, Menu, Select, useToast } from "../ui/overlay";
 import { useSession } from "../shell/session";
+import { CourierStateCard, OrderFinanceCard } from "./growth/order-panels";
 
-const DESTRUCTIVE: OrderStatus[] = ["cancelled", "returned"];
+const DESTRUCTIVE: OrderStatus[] = ["cancelled", "return_in_progress", "returned"];
 
 export function OrderDetailPage({ number }: { number: string }) {
   const { can } = useSession();
@@ -190,6 +191,8 @@ export function OrderDetailPage({ number }: { number: string }) {
             </div>
           </Card>
           <Delivery order={o} carriers={carriers.data?.items ?? []} writable={writable} onSaved={refresh} />
+          <CourierStateCard order={o} />
+          <OrderFinanceCard order={o} />
           <InternalNote order={o} writable={writable} onSaved={refresh} />
         </div>
       </div>
@@ -275,7 +278,7 @@ function Totals({ order: o, writable, onSaved, orderKey }: { order: OrderDetail;
         <dt>Total</dt>
         <dd className="tnum">{dzd(o.total)}</dd>
       </div>
-      <p className="text-xs text-ad-faint">{o.paymentStatus === "paid" ? "Encaissé à la livraison." : o.paymentStatus === "refunded" ? "Remboursé après retour." : "À encaisser à la livraison."}</p>
+      <p className="text-xs text-ad-faint">{o.paymentStatus === "paid" ? "Marquée payée à la livraison (le versement du transporteur est suivi séparément)." : o.paymentStatus === "refunded" ? "Remboursé après retour." : "À encaisser à la livraison."}</p>
     </dl>
   );
 }
@@ -467,7 +470,7 @@ function TransitionDialog({
             {to === "cancelled" ? "Les articles sont réintégrés au stock et l’utilisation du code promo est libérée." : "Les articles sont réintégrés au stock. Une commande payée est marquée remboursée."}
           </p>
         )}
-        {to === "delivered" && <p className="rounded-md bg-ad-subtle px-3 py-2 text-[13px] text-ad-muted">Marque {dzd(o.total)} comme encaissé (paiement à la livraison).</p>}
+        {to === "delivered" && <p className="rounded-md bg-ad-subtle px-3 py-2 text-[13px] text-ad-muted">Le client a payé {dzd(o.total)} au livreur. Cela ne vaut pas versement : le transporteur vous reverse l’argent plus tard, suivi dans « Rentabilité ».</p>}
         {shipping && (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Transporteur" htmlFor="t-carrier">

@@ -132,21 +132,20 @@ export interface UserDTO {
 export interface SessionDTO {
   user: UserDTO | null;
   /** Server capabilities the UI adapts to. */
-  features: { google: boolean };
+  features: {
+    google: boolean;
+    /** Meta Pixel id when the Pixel is enabled (loaded only after consent). */
+    metaPixelId: string | null;
+    /** Server-side Conversions API on (browser events are forwarded only after consent). */
+    metaCapi: boolean;
+  };
   cart: CartDTO;
   /** product slugs */
   favorites: string[];
 }
 
-export type OrderStatus =
-  | "pending"
-  | "confirmed"
-  | "packed"
-  | "shipped"
-  | "out_for_delivery"
-  | "delivered"
-  | "cancelled"
-  | "returned";
+/** Internal fulfilment status — ids defined once in src/lib/domain.ts. */
+export type OrderStatus = import("./domain").OrderStatusId;
 
 /** Customer-facing simplification of OrderStatus. */
 export type OrderStage = "processing" | "shipped" | "delivered" | "cancelled";
@@ -197,6 +196,8 @@ export interface PlaceOrderResultDTO {
   order: OrderDTO;
   /** Guest orders only: secret key granting read access to this order. */
   accessKey: string | null;
+  /** Shared Pixel / Conversions API event id of this order's Purchase (deduplication). */
+  metaEventId: string;
 }
 
 export interface ReviewDTO {

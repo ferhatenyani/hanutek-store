@@ -25,6 +25,12 @@ import { clearCart, findCart, type CartOwner } from "./cart";
 import { upsertDefaultAddress } from "./accounts";
 import { computeDiscount, ineligibility } from "./promotions";
 import { likeEscape } from "./catalog";
+import { snapshotOrderCosts } from "../finance/costs";
+import { refreshSettlementStatus } from "../finance/settlement";
+import { ORDER_STATUS, PAYMENT_STATUS } from "@/admin/lib/labels-fr";
+import { recordLifecycleEvent, recordOrderTracking } from "../meta/capi/outbox";
+import type { TrackingContext } from "../meta/tracking-context";
+import { purchaseEventId } from "@/lib/tracking-shared";
 import type {
   Locale,
   OrderDTO,
@@ -37,24 +43,34 @@ import type {
 
 // ------------------------------------------------------------ status model
 
-/** Allowed staff transitions. Customers may only cancel pending/confirmed orders. */
+/**
+ * Allowed transitions — for staff actions AND for statuses mapped from the
+ * courier (src/server/courier/events.ts uses the same applyTransition path).
+ * `returned` stays directly reachable from the shipping states so staff can
+ * record a parcel that came back without the intermediate "retour en cours".
+ */
 export const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   pending: ["confirmed", "cancelled"],
   confirmed: ["packed", "cancelled"],
   packed: ["shipped", "cancelled"],
-  shipped: ["out_for_delivery", "delivered", "returned"],
-  out_for_delivery: ["delivered", "returned"],
-  delivered: ["returned"],
-  cancelled: [],
+  shipped: ["in_transit", "out_for_delivery", "delivered", "return_in_progress", "returned"],
+  in_transit: ["out_for_delivery", "delivered", "return_in_progress", "returned"],
+  out_for_delivery: ["delivered", "in_transit", "return_in_progress", "returned"],
+  delivered: ["return_in_progress", "returned"],
+  return_in_progress: ["returned"],
   returned: [],
+  cancelled: [],
 };
 const CUSTOMER_CANCELLABLE: OrderStatus[] = ["pending", "confirmed"];
 const RESTOCK_ON: OrderStatus[] = ["cancelled", "returned"];
+/** Statuses after which the customer-facing amounts can no longer be edited. */
+const CLOSED: OrderStatus[] = ["delivered", "return_in_progress", "returned", "cancelled"];
 
+/** Customer-facing stage (storefront, fr/ar). A return in progress reads like the existing "returned" stage. */
 export function stageOf(status: OrderStatus): OrderStage {
-  if (status === "cancelled" || status === "returned") return "cancelled";
+  if (status === "cancelled" || status === "returned" || status === "return_in_progress") return "cancelled";
   if (status === "delivered") return "delivered";
-  if (status === "shipped" || status === "out_for_delivery") return "shipped";
+  if (status === "shipped" || status === "in_transit" || status === "out_for_delivery") return "shipped";
   return "processing";
 }
 
@@ -161,7 +177,7 @@ async function uniqueOrderNumber(tx: Tx): Promise<string> {
   throw new AppError("INTERNAL", "Could not allocate an order number");
 }
 
-export async function placeOrder(owner: CartOwner, input: PlaceOrderInput): Promise<PlaceOrderResultDTO> {
+export async function placeOrder(owner: CartOwner, input: PlaceOrderInput, tracking?: TrackingContext): Promise<PlaceOrderResultDTO> {
   const db = await getDb();
   const scope = owner.userId ? `u:${owner.userId}` : owner.guestToken ? `g:${sha256(owner.guestToken)}` : null;
   if (!scope) throw new AppError("CART_EMPTY", "Your cart is empty");
@@ -170,7 +186,7 @@ export async function placeOrder(owner: CartOwner, input: PlaceOrderInput): Prom
 
   // Idempotent replay: the same submit (network retry / double click) returns the original order.
   const [prior] = await db.select().from(orders).where(eq(orders.idempotencyKey, idemKey));
-  if (prior) return { order: await toOrderDTO(db, prior), accessKey: prior.userId ? null : guestAccessKey(prior.id) };
+  if (prior) return { order: await toOrderDTO(db, prior), accessKey: prior.userId ? null : guestAccessKey(prior.id), metaEventId: purchaseEventId(prior.number) };
 
   const result = await db.transaction(async (tx) => {
     // Serialize concurrent submits of the same cart (double click from two tabs).
@@ -298,6 +314,8 @@ export async function placeOrder(owner: CartOwner, input: PlaceOrderInput): Prom
     }
 
     await tx.insert(orderEvents).values({ orderId: order.id, status: "pending" });
+    // backend attribution + Purchase (= submitted COD order) — first creation only, never on replay
+    await recordOrderTracking(tx, order.id, tracking, owner.userId ?? null);
     await clearCart(tx, cart.id);
 
     if (owner.userId && input.saveAddress) {
@@ -321,7 +339,7 @@ export async function placeOrder(owner: CartOwner, input: PlaceOrderInput): Prom
   });
 
   log.info("order_placed", { orderNumber: result.number, userId: owner.userId, total: result.total });
-  return { order: await toOrderDTO(db, result), accessKey: result.userId ? null : guestAccessKey(result.id) };
+  return { order: await toOrderDTO(db, result), accessKey: result.userId ? null : guestAccessKey(result.id), metaEventId: purchaseEventId(result.number) };
 }
 
 // ------------------------------------------------------------ reads
@@ -416,28 +434,45 @@ async function releasePromo(tx: Tx, orderId: string) {
   }
 }
 
-async function applyTransition(
+/**
+ * The single path for every status change (staff, customer, courier mapping):
+ * validates the transition, stamps lifecycle timestamps, restocks, freezes
+ * costs on confirmation, keeps the settlement status derived, and appends
+ * the order event.
+ */
+export async function applyTransition(
   tx: Tx,
   o: OrderRow,
   to: OrderStatus,
-  opts: { actorId?: string; note?: string | null },
+  /** `at`: when it happened (courier event time); defaults to now and is never in the future. */
+  opts: { actorId?: string | null; note?: string | null; at?: Date },
 ): Promise<OrderRow> {
   if (!TRANSITIONS[o.status].includes(to)) {
     throw new AppError("INVALID_TRANSITION", `Cannot move an order from ${o.status} to ${to}`);
   }
+  const wall = new Date();
+  const now = opts.at && opts.at.getTime() < wall.getTime() ? opts.at : wall;
   const patch: Partial<typeof orders.$inferInsert> = { status: to };
-  if (to === "cancelled") patch.cancelledAt = new Date();
+  if (to === "cancelled") patch.cancelledAt = now;
+  if (to === "shipped" && !o.shippedAt) patch.shippedAt = now;
   if (to === "delivered") {
-    patch.deliveredAt = new Date();
-    patch.paymentStatus = "paid"; // cash collected on delivery
+    patch.deliveredAt = now;
+    patch.paymentStatus = "paid"; // the customer paid the courier (customer-side flag; finance uses settlement_status)
   }
-  if (to === "returned" && o.paymentStatus === "paid") patch.paymentStatus = "refunded";
+  if (to === "returned") {
+    patch.returnedAt = now;
+    if (o.paymentStatus === "paid") patch.paymentStatus = "refunded";
+  }
   const [updated] = await tx.update(orders).set(patch).where(eq(orders.id, o.id)).returning();
   if (RESTOCK_ON.includes(to)) {
-    await restock(tx, o.id, to === "cancelled" ? "cancel" : "return", opts.actorId);
+    await restock(tx, o.id, to === "cancelled" ? "cancel" : "return", opts.actorId ?? undefined);
     if (to === "cancelled") await releasePromo(tx, o.id);
   }
+  if (to === "confirmed") await snapshotOrderCosts(tx, o.id, "confirmed", now);
+  if (to === "delivered" || o.status === "delivered") updated.settlementStatus = await refreshSettlementStatus(tx, o.id);
   await tx.insert(orderEvents).values({ orderId: o.id, status: to, note: opts.note ?? null, actorId: opts.actorId ?? null });
+  // optional custom CAPI events (off by default); never a second Purchase
+  await recordLifecycleEvent(tx, o.id, to);
   return updated;
 }
 
@@ -490,7 +525,7 @@ export async function updateOrderByStaff(
     if (patch.trackingNumber !== undefined) set.trackingNumber = patch.trackingNumber;
     if (patch.internalNote !== undefined) set.internalNote = patch.internalNote;
     if (patch.shippingFee !== undefined) {
-      if (["delivered", "cancelled", "returned"].includes(o.status)) throw new AppError("CONFLICT", "Order is closed");
+      if (CLOSED.includes(o.status)) throw new AppError("CONFLICT", "Order is closed");
       set.shippingFee = patch.shippingFee;
       set.total = Math.max(0, o.subtotal - o.discount + patch.shippingFee);
     }
@@ -588,12 +623,10 @@ const csvCell = (v: unknown) => {
 export async function exportOrdersCsv(query: AdminOrderQuery): Promise<string> {
   const db = await getDb();
   const rows = await db.select().from(orders).where(orderWhere(query)).orderBy(desc(orders.placedAt)).limit(5000);
-  // French headers and statuses: the export is for the (French-only) back office
+  // French headers and statuses (single label source: admin/lib/labels-fr.ts): the export is for the French-only back office
   const header = ["numero", "date", "statut", "paiement", "client", "telephone", "email", "wilaya", "commune", "sous_total", "reduction", "frais_livraison", "total", "code_promo", "transporteur", "numero_suivi"];
-  const STATUS_FR: Record<string, string> = { pending: "En attente", confirmed: "Confirmée", packed: "Préparée", shipped: "Expédiée", out_for_delivery: "En livraison", delivered: "Livrée", cancelled: "Annulée", returned: "Retournée" };
-  const PAY_FR: Record<string, string> = { unpaid: "Non payée", paid: "Payée", refunded: "Remboursée" };
   const lines = rows.map((o) =>
-    [o.number, o.placedAt.toISOString(), STATUS_FR[o.status] ?? o.status, PAY_FR[o.paymentStatus] ?? o.paymentStatus, o.contactName, o.contactPhone, o.contactEmail, o.shipWilaya, o.shipCommune, o.subtotal, o.discount, o.shippingFee, o.total, o.promotionCode, o.carrier, o.trackingNumber]
+    [o.number, o.placedAt.toISOString(), ORDER_STATUS[o.status]?.label ?? o.status, PAYMENT_STATUS[o.paymentStatus]?.label ?? o.paymentStatus, o.contactName, o.contactPhone, o.contactEmail, o.shipWilaya, o.shipCommune, o.subtotal, o.discount, o.shippingFee, o.total, o.promotionCode, o.carrier, o.trackingNumber]
       .map(csvCell)
       .join(","),
   );
@@ -664,6 +697,16 @@ export async function adminGetOrder(number: string) {
     locale: o.locale,
     deliveredAt: o.deliveredAt?.toISOString() ?? null,
     updatedAt: o.updatedAt.toISOString(),
+    /** Raw official courier state (preserved as received) and the outcome reason set only from official situations. */
+    courier: {
+      provider: o.courierProvider,
+      stateName: o.courierStateName,
+      stateLabel: o.courierStateLabel,
+      situationSlug: o.courierSituationSlug,
+      updatedAt: o.courierUpdatedAt?.toISOString() ?? null,
+      issueReason: o.issueReason,
+      failedDeliveryAttempts: o.failedDeliveryAttempts,
+    },
     events: events.map((e) => ({
       status: e.status,
       note: e.note,

@@ -11,6 +11,8 @@ import {
   type ReactNode,
 } from "react";
 import { api, ApiError, SESSION_LOST_EVENT } from "./api";
+import { addToCartEventId, trackAddToCartPixel, trackPurchasePixel } from "./tracking";
+import { EVENT_ID_HEADER } from "./tracking-shared";
 import type {
   CartDTO,
   Locale,
@@ -149,7 +151,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserDTO | null>(null);
   const [cart, setCart] = useState<CartDTO>(EMPTY_CART);
   const [favorites, setFavorites] = useState<string[]>([]);
-  const [features, setFeatures] = useState<SessionDTO["features"]>({ google: false });
+  const [features, setFeatures] = useState<SessionDTO["features"]>({ google: false, metaPixelId: null, metaCapi: false });
   const [pending, setPending] = useState(0);
 
   const cartSeq = useRef(0);
@@ -234,7 +236,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const addToCart = useCallback(
-    (variantId: string, qty = 1) => cartWrite(() => api("/cart/items", { method: "POST", body: { variantId, qty } })),
+    (variantId: string, qty = 1) => {
+      // one event id shared by the Pixel and the server copy (null without consent / tracking)
+      const eventId = addToCartEventId();
+      return cartWrite(() =>
+        api<{ cart: CartDTO }>("/cart/items", { method: "POST", body: { variantId, qty }, headers: eventId ? { [EVENT_ID_HEADER]: eventId } : undefined }).then((r) => {
+          trackAddToCartPixel(eventId, r.cart, variantId, qty);
+          return r;
+        }),
+      );
+    },
     [cartWrite],
   );
 
@@ -318,6 +329,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       const result = await track(api<PlaceOrderResultDTO>("/orders", { method: "POST", body: input }));
       if (result.accessKey) rememberGuestOrder(result.order.number, result.accessKey);
+      // Purchase = submitted COD order; same event id as the server event (deduplicated by Meta)
+      trackPurchasePixel(result.metaEventId, result.order);
       cartSeq.current++;
       setCart(EMPTY_CART);
       if (userRef.current && input.saveAddress) void api<{ user: UserDTO }>("/me").then((r) => setUser(r.user)).catch(() => undefined);

@@ -19,7 +19,7 @@ const VIEWPORTS = [
   { w: 1280, h: 800 },
   { w: 1920, h: 1080 },
 ];
-const PAGES = ["/admin", "/admin/orders", "/admin/products", "/admin/inventory", "/admin/customers", "/admin/shipping", "/admin/promotions", "/admin/products/new"];
+const PAGES = ["/admin", "/admin/orders", "/admin/products", "/admin/inventory", "/admin/customers", "/admin/shipping", "/admin/promotions", "/admin/products/new", "/admin/marketing", "/admin/finance", "/admin/intelligence", "/admin/integrations"];
 
 async function noHorizontalOverflow(page: Page, where: string) {
   const overflow = await page.evaluate(() => {
@@ -59,7 +59,7 @@ for (const vp of VIEWPORTS) {
         await expect(page.getByRole("button", { name: "Ouvrir la navigation" })).toBeVisible();
       }
       // tables become card lists below md (768)
-      const table = page.locator("main table").first();
+      const table = page.locator("main div:not(.sr-only) > table").first();
       if ((await table.count()) && path !== "/admin") {
         if (vp.w >= 768) await expect(table).toBeVisible();
         else await expect(table).toBeHidden();

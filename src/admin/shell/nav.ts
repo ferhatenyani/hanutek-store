@@ -1,5 +1,9 @@
 import {
   BarChart3,
+  Brain,
+  Coins,
+  Megaphone,
+  Plug,
   Boxes,
   FolderTree,
   Mail,
@@ -38,6 +42,15 @@ export const NAV: { section: string; items: NavItem[] }[] = [
       { href: "/admin/shipping", label: "Expéditions", icon: Truck, permission: "orders:read", key: "s", keywords: "transporteurs livraison expéditions colis" },
       { href: "/admin/customers", label: "Clients", icon: Users, permission: "customers:read", key: "c", keywords: "clients utilisateurs comptes" },
       { href: "/admin/promotions", label: "Promotions", icon: TicketPercent, permission: "promotions:write", key: "m", keywords: "codes promo réductions coupons campagnes" },
+    ],
+  },
+  {
+    section: "Croissance",
+    items: [
+      { href: "/admin/marketing", label: "Publicité Meta", icon: Megaphone, permission: "marketing:read", key: "u", keywords: "meta facebook instagram campagnes dépenses publicitaires pixel" },
+      { href: "/admin/finance", label: "Rentabilité", icon: Coins, permission: "finance:read", key: "f", keywords: "bénéfice marge versements transporteur coûts seuil de rentabilité cpa roas" },
+      { href: "/admin/intelligence", label: "Intelligence", icon: Brain, permission: "marketing:read", key: "n", keywords: "recommandations analyses anomalies automatisation simulation" },
+      { href: "/admin/integrations", label: "Intégrations", icon: Plug, permission: "integrations:manage", key: "j", keywords: "zr express meta jeton pixel api taux de change devise statuts" },
     ],
   },
   {

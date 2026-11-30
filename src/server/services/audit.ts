@@ -3,7 +3,8 @@ import type { DbOrTx } from "../db/client";
 import { auditLogs } from "../db/schema";
 
 export interface AuditActor {
-  id: string;
+  /** null = the system itself (e.g. a courier status applied by the ZR Express mapping). */
+  id: string | null;
   ip?: string;
   userAgent?: string;
 }

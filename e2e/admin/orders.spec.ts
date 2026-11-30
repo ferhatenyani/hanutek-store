@@ -104,7 +104,7 @@ test.describe("orders list", () => {
     await page.goto("/admin/orders");
     await page.getByRole("button", { name: "Vues enregistrées" }).click();
     await page.getByRole("button", { name: "Cash on the road", exact: true }).click();
-    await expect(page).toHaveURL(/status=shipped%2Cout_for_delivery/);
+    await expect(page).toHaveURL(/status=shipped%2Cin_transit%2Cout_for_delivery/);
     await expect(page).toHaveURL(/payment=unpaid/);
     await page.getByRole("button", { name: "Vues enregistrées" }).click();
     await page.getByRole("button", { name: "Supprimer la vue Cash on the road" }).click();
@@ -154,17 +154,17 @@ test.describe("order workflow", () => {
     await page.getByRole("option", { name: "ZR Express" }).click();
     await dlg.getByLabel("Numéro de suivi").fill("ZR-E2E-1");
     await dlg.getByRole("button", { name: "Expédier" }).click();
-    await expect(toast(page, "Commande expédiée")).toBeVisible();
+    await expect(toast(page, "Commande remise au transporteur")).toBeVisible();
     await expect(page.getByLabel("Numéro de suivi")).toHaveValue("ZR-E2E-1");
 
     await page.getByRole("button", { name: "Marquer livrée" }).click();
-    await expect(page.getByRole("dialog")).toContainText("comme encaissé");
+    await expect(page.getByRole("dialog")).toContainText("Cela ne vaut pas versement");
     await page.getByRole("dialog").getByRole("button", { name: "Marquer livrée" }).click();
     await expect(page.locator("header").getByText("Payée", { exact: true })).toBeVisible();
-    await expect(page.getByText("Encaissé à la livraison.")).toBeVisible();
+    await expect(page.getByText("Marquée payée à la livraison")).toBeVisible();
     // timeline lists every step in order
     const steps = await page.locator("ol li span.font-medium").allInnerTexts();
-    expect(steps).toEqual(["En attente", "Confirmée", "Préparée", "Expédiée", "Livrée"]);
+    expect(steps).toEqual(["Soumise", "Confirmée", "Préparée", "Remise au transporteur", "Livrée"]);
   });
 
   test("cancelling restores stock (visible in the inventory ledger)", async ({ page }) => {
@@ -221,7 +221,7 @@ test.describe("order workflow", () => {
     await page.goto("/admin/orders?status=pending%2Cconfirmed&sort=placed&dir=asc");
     await expect(rows(page).first()).toBeVisible();
     // one pending + one confirmed: "Marquer préparée" only works for the confirmed one
-    const pendingRow = rows(page).filter({ hasText: "En attente" }).first();
+    const pendingRow = rows(page).filter({ hasText: "Soumise" }).first();
     const confirmedRow = rows(page).filter({ hasText: "Confirmée" }).first();
     await pendingRow.getByRole("checkbox", { name: "Sélectionner la ligne" }).click();
     await confirmedRow.getByRole("checkbox", { name: "Sélectionner la ligne" }).click();
@@ -230,7 +230,7 @@ test.describe("order workflow", () => {
     await page.getByRole("menuitem", { name: "Marquer préparée" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Marquer préparée" }).click();
     await expect(page.getByRole("dialog")).toContainText("Certaines commandes ont été ignorées");
-    await expect(page.getByRole("dialog")).toContainText("Impossible de passer de « En attente » à « Préparée »");
+    await expect(page.getByRole("dialog")).toContainText("Impossible de passer de « Soumise » à « Préparée »");
     await page.getByRole("dialog").getByRole("button", { name: "Terminé" }).click();
     await expect(page.getByRole("region", { name: "Actions groupées" })).toContainText("1 sélectionné");
   });

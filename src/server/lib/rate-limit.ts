@@ -29,6 +29,11 @@ export const LIMITS = {
   search: { name: "search:ip", max: 300, windowSec: 5 * 60 },
   orderLookup: { name: "order:ip", max: 60, windowSec: 10 * 60 },
   upload: { name: "upload:user", max: 60, windowSec: 10 * 60 },
+  cron: { name: "cron:ip", max: 120, windowSec: 10 * 60 },
+  /** Pixel → Conversions API beacon (PageView / ViewContent / InitiateCheckout). */
+  track: { name: "track:ip", max: 600, windowSec: 10 * 60 },
+  /** Calls that reach an external API (ZR / Meta) on an admin's behalf. */
+  integrationCall: { name: "integration:user", max: 30, windowSec: 10 * 60 },
 } satisfies Record<string, Limit>;
 
 export async function hit(limit: Limit, subject: string): Promise<{ ok: boolean; remaining: number; retryAfter: number }> {

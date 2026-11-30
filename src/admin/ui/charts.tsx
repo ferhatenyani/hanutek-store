@@ -137,7 +137,8 @@ export function TrendChart({
           {h.extra && <p className="mt-0.5 text-ad-muted">{h.extra}</p>}
         </div>
       )}
-      <table className="sr-only">
+      <div className="sr-only">
+      <table>
         <caption>{label}</caption>
         <tbody>
           {data.map((d) => (
@@ -148,6 +149,7 @@ export function TrendChart({
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
