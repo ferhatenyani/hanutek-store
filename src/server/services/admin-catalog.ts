@@ -119,6 +119,7 @@ export function mapUnique(err: unknown): never {
   if (msg.includes("products_slug_uq")) throw new AppError("CONFLICT", "Slug already in use", { fields: { slug: "taken" } });
   if (msg.includes("variants_sku_uq")) throw new AppError("CONFLICT", "SKU already in use", { fields: { sku: "taken" } });
   if (msg.includes("variants_product_code_uq")) throw new AppError("CONFLICT", "Variant code already used on this product", { fields: { code: "taken" } });
+  if (msg.includes("packs_slug_uq")) throw new AppError("CONFLICT", "Slug already in use", { fields: { slug: "taken" } });
   if (msg.includes("categories_slug_uq")) throw new AppError("CONFLICT", "Slug already in use", { fields: { slug: "taken" } });
   if (msg.includes("promotions_code_uq")) throw new AppError("CONFLICT", "Code already in use", { fields: { code: "taken" } });
   throw err;

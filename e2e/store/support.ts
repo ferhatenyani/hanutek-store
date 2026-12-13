@@ -56,6 +56,20 @@ export class AdminApi {
     return body as T;
   }
 
+  /** Creates an active pack of the given components (variant ids from `product()`), priced at `price` DA. */
+  async pack(opts: { title?: string; price: number; items: { variantId: string; qty?: number }[]; status?: "active" | "draft" | "archived" }) {
+    const tag = uid();
+    const title = opts.title ?? `E2E Pack ${tag.toUpperCase()}`;
+    const { pack } = await this.call<{ pack: { id: string; slug: string } }>("POST", "/packs", {
+      slug: `e2e-pack-${tag}`,
+      status: opts.status ?? "active",
+      price: opts.price,
+      translations: { fr: { title, description: "Pack créé par la suite E2E." }, ar: { title: `باقة ${tag}`, description: "باقة اختبار." } },
+      items: opts.items.map((i) => ({ variantId: i.variantId, qty: i.qty ?? 1 })),
+    });
+    return { id: pack.id, slug: pack.slug, title };
+  }
+
   /** Creates an active product with the given variants (prices in DA, stock levels). */
   async product(opts: {
     name?: string;

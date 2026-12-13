@@ -196,11 +196,11 @@ export function trackViewContent(p: { slug: string; price: number }) {
 }
 
 export function trackInitiateCheckout(cart: CartDTO) {
-  if (!trackingActive() || cart.lines.length === 0) return;
+  if (!trackingActive() || (cart.lines.length === 0 && cart.packs.length === 0)) return;
   const id = newEventId();
   pixel(
     "InitiateCheckout",
-    { content_ids: [...new Set(cart.lines.map((l) => l.slug))], content_type: "product", value: Math.max(0, cart.subtotal - cart.discount), currency: "DZD", num_items: cart.count },
+    { content_ids: [...new Set([...cart.lines.map((l) => l.slug), ...cart.packs.flatMap((p) => p.items.map((i) => i.slug))])], content_type: "product", value: Math.max(0, cart.subtotal - cart.discount), currency: "DZD", num_items: cart.count },
     id,
   );
   beacon("InitiateCheckout", id);

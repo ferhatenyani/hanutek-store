@@ -93,7 +93,7 @@ export function CheckoutForm({ onNavigatedAway }: { onNavigatedAway?: () => void
   }
 
   const total = cart.total;
-  const blocked = cart.lines.some((l) => !l.available);
+  const blocked = cart.lines.some((l) => !l.available) || cart.packs.some((l) => !l.available);
 
   const set = (k: string, v: string) => {
     setValues((s) => ({ ...s, [k]: v }));
@@ -249,7 +249,7 @@ export function CheckoutForm({ onNavigatedAway }: { onNavigatedAway?: () => void
             </p>
           )}
           {blocked && !formError && <p className="mb-3 text-sm text-danger">{m.checkout.stockChanged}</p>}
-          <Button type="submit" size="lg" disabled={placing || blocked || cart.lines.length === 0} className="w-full sm:w-auto sm:min-w-72">
+          <Button type="submit" size="lg" disabled={placing || blocked || cart.lines.length + cart.packs.length === 0} className="w-full sm:w-auto sm:min-w-72">
             {placing ? (
               <>
                 <Spinner /> {m.checkout.processing}

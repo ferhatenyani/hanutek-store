@@ -9,6 +9,7 @@ import {
   Mail,
   MessageSquareText,
   Package,
+  PackagePlus,
   ReceiptText,
   ScrollText,
   Settings,
@@ -57,6 +58,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
     section: "Catalogue",
     items: [
       { href: "/admin/products", label: "Produits", icon: Package, permission: "catalog:read", key: "p", keywords: "catalogue articles variantes" },
+      { href: "/admin/packs", label: "Packs", icon: PackagePlus, permission: "catalog:read", key: "k", keywords: "packs lots bundles ensembles kits offres groupées" },
       { href: "/admin/inventory", label: "Stock", icon: Boxes, permission: "catalog:read", key: "i", keywords: "stock sku entrepôt inventaire" },
       { href: "/admin/categories", label: "Catégories", icon: FolderTree, permission: "catalog:read", keywords: "collections rayons" },
       { href: "/admin/reviews", label: "Avis", icon: MessageSquareText, permission: "reviews:moderate", key: "r", keywords: "notes modération" },

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
-import { Copy, ExternalLink, MoreHorizontal, Phone } from "lucide-react";
+import { Boxes, Copy, ExternalLink, MoreHorizontal, Phone } from "lucide-react";
 import type { OrderStatus } from "@/lib/api-types";
 import { ApiError, adminApi, errorMessage, invalidate, useApi } from "../lib/client";
 import { dzd, fmtFull, wilayaName } from "../lib/format";
@@ -99,8 +99,15 @@ export function OrderDetailPage({ number }: { number: string }) {
               <h2 className="text-sm font-semibold">Articles</h2>
             </div>
             <ul className="mt-2 divide-y divide-ad-border">
-              {o.items.map((it) => (
-                <li key={it.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+              {o.items.map((it, i) => (
+                <Fragment key={it.id}>
+                {it.pack && o.items[i - 1]?.pack?.slug !== it.pack.slug && (
+                  <li className="flex items-center gap-2 bg-ad-hover px-4 py-2 text-xs font-semibold text-ad-muted sm:px-5">
+                    <Boxes size={13} aria-hidden /> Pack : {it.pack.name.fr}
+                    {it.pack.qty > 1 && <span className="tnum">× {it.pack.qty}</span>}
+                  </li>
+                )}
+                <li className="flex items-center gap-3 px-4 py-3 sm:px-5">
                   <Thumb src={it.image} size={44} />
                   <div className="min-w-0 flex-1">
                     {it.productId && can("catalog:read") ? (
@@ -119,6 +126,7 @@ export function OrderDetailPage({ number }: { number: string }) {
                   </span>
                   <span className="tnum w-24 shrink-0 text-end text-[13px] font-medium">{dzd(it.lineTotal)}</span>
                 </li>
+                </Fragment>
               ))}
             </ul>
             <Separator />
@@ -140,7 +148,7 @@ export function OrderDetailPage({ number }: { number: string }) {
                       <span className="text-xs text-ad-faint">{fmtFull(e.at)}</span>
                     </p>
                     <p className="text-xs text-ad-muted">{e.actorName ? `par ${e.actorName}${e.actorRole && e.actorRole !== "customer" ? "" : " (client)"}` : e.status === "pending" ? "Passée sur la boutique" : "Système"}</p>
-                    {e.note && <p className="mt-1 rounded-md bg-ad-subtle px-2.5 py-1.5 text-[13px] text-ad-fg">{e.note}</p>}
+                    {e.note && <p className="mt-1 rounded-md bg-ad-hover px-2.5 py-1.5 text-[13px] text-ad-fg">{e.note}</p>}
                   </div>
                 </li>
               ))}
@@ -185,7 +193,7 @@ export function OrderDetailPage({ number }: { number: string }) {
               {o.customerNote && (
                 <div>
                   <p className="mb-1 text-xs font-medium text-ad-muted">Note du client</p>
-                  <p className="rounded-md bg-ad-subtle px-2.5 py-1.5">{o.customerNote}</p>
+                  <p className="rounded-md bg-ad-hover px-2.5 py-1.5">{o.customerNote}</p>
                 </div>
               )}
             </div>
@@ -470,7 +478,7 @@ function TransitionDialog({
             {to === "cancelled" ? "Les articles sont réintégrés au stock et l’utilisation du code promo est libérée." : "Les articles sont réintégrés au stock. Une commande payée est marquée remboursée."}
           </p>
         )}
-        {to === "delivered" && <p className="rounded-md bg-ad-subtle px-3 py-2 text-[13px] text-ad-muted">Le client a payé {dzd(o.total)} au livreur. Cela ne vaut pas versement : le transporteur vous reverse l’argent plus tard, suivi dans « Rentabilité ».</p>}
+        {to === "delivered" && <p className="rounded-md bg-ad-hover px-3 py-2 text-[13px] text-ad-muted">Le client a payé {dzd(o.total)} au livreur. Cela ne vaut pas versement : le transporteur vous reverse l’argent plus tard, suivi dans « Rentabilité ».</p>}
         {shipping && (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Transporteur" htmlFor="t-carrier">

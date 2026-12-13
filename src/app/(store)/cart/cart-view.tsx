@@ -11,6 +11,7 @@ import { useI18n } from "@/i18n";
 import { buttonClasses, QtyStepper } from "@/components/ui/primitives";
 import { NavTransition } from "@/components/nav-transition";
 import { CartPromo } from "@/components/cart-promo";
+import { CartPackRow } from "@/components/cart-pack-row";
 import { CheckoutForm } from "@/components/checkout-form";
 
 /** Scroll to the checkout form that already lives below the cart lines.
@@ -24,11 +25,12 @@ export function CartView() {
   const { cart, cartCount, setQty, removeItem, promo, ready } = useStore();
   const pathname = usePathname();
   const totals = cart;
+  const lineCount = cart.lines.length + cart.packs.length;
 
   // /cart#checkout (buy-now, redirected /checkout deep links): auto-scroll to
   // the form once the cart has hydrated and the section actually exists.
   useEffect(() => {
-    if (!ready || cart.lines.length === 0) return;
+    if (!ready || lineCount === 0) return;
     if (window.location.hash === "#checkout") {
       const raf = requestAnimationFrame(() => {
         document.getElementById("checkout")?.scrollIntoView({ block: "start" });
@@ -36,7 +38,7 @@ export function CartView() {
       });
       return () => cancelAnimationFrame(raf);
     }
-  }, [ready, cart.lines.length, pathname]);
+  }, [ready, lineCount, pathname]);
 
   return (
     <NavTransition>
@@ -57,7 +59,7 @@ export function CartView() {
             <div key={i} className="h-28 animate-pulse rounded-card bg-line/40" />
           ))}
         </div>
-      ) : cart.lines.length === 0 ? (
+      ) : lineCount === 0 ? (
         <div className="flex flex-col items-center gap-5 py-24 text-center">
           <span className="grid h-16 w-16 place-items-center rounded-full bg-accent-soft text-muted">
             <ShoppingBag size={26} />
@@ -75,6 +77,9 @@ export function CartView() {
         <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_360px] lg:gap-10">
           <div className="min-w-0">
             <ul className="divide-y divide-line border-y border-line">
+              {cart.packs.map((pk) => (
+                <CartPackRow key={pk.packId} line={pk} />
+              ))}
               {cart.lines.map((item) => {
                 const p = { slug: item.slug, name: item.name, image: item.image };
                 const price = item.unitPrice;

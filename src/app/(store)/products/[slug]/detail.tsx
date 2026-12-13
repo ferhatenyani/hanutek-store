@@ -7,13 +7,14 @@ import { trackViewContent } from "@/lib/tracking";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Banknote, ChevronDown, ChevronLeft, ShoppingBag, Zap } from "lucide-react";
-import type { ProductDTO } from "@/lib/api-types";
+import type { PackDTO, ProductDTO } from "@/lib/api-types";
 import { tr, useCategoryLabel } from "@/lib/catalog-client";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/i18n";
 import { Button, Badge, QtyStepper, SectionHead } from "@/components/ui/primitives";
 import { ProductCard } from "@/components/product-card";
+import { PackCarousel } from "@/components/pack-carousel";
 import { useToast } from "@/components/ui/toast";
 import { NavTransition, stampNav } from "@/components/nav-transition";
 import { HERO_SIZES, ProductMorph, backIfPrevious } from "@/components/product-morph";
@@ -60,7 +61,7 @@ function Accordion({
   );
 }
 
-export function ProductDetail({ product, related }: { product: ProductDTO; related: ProductDTO[] }) {
+export function ProductDetail({ product, related, packs }: { product: ProductDTO; related: ProductDTO[]; packs: PackDTO[] }) {
   const { t, m, price: fmt, locale } = useI18n();
   const router = useRouter();
   const { addToCart, ready } = useStore();
@@ -270,6 +271,15 @@ export function ProductDetail({ product, related }: { product: ProductDTO; relat
           ]}
         />
       </div>
+
+      {/* Packs that include this product */}
+      {packs.length > 0 && (
+        <section className="mt-16" data-testid="product-packs">
+          <SectionHead eyebrow={m.packs.eyebrow} title={m.packs.withProductTitle} className="mb-2 md:mb-3" />
+          <p className="mb-6 max-w-xl text-sm text-muted md:mb-8">{m.packs.withProductSub}</p>
+          <PackCarousel packs={packs} />
+        </section>
+      )}
 
       {/* Related */}
       {related.length > 0 && (

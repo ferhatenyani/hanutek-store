@@ -3,7 +3,9 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, type DbOrTx } from "../db/client";
 import {
   cartItems,
+  cartPacks,
   carts,
+  packs,
   productImages,
   productVariants,
   products,
@@ -13,8 +15,9 @@ import {
 import { randomToken, sha256 } from "../lib/crypto";
 import { AppError } from "../lib/errors";
 import { MAX_LINE_QTY } from "./catalog";
+import { hydratePacks } from "./packs";
 import { computeDiscount, ineligibility, assertEligible } from "./promotions";
-import type { CartDTO, CartLineDTO, Localized } from "@/lib/api-types";
+import type { CartDTO, CartLineDTO, CartPackLineDTO, Localized } from "@/lib/api-types";
 
 /** Who owns the cart: a signed-in user, or a guest identified by an opaque cookie token. */
 export interface CartOwner {
@@ -23,7 +26,7 @@ export interface CartOwner {
 }
 
 const MAX_LINES = 50;
-const EMPTY: CartDTO = { lines: [], count: 0, promo: null, subtotal: 0, discount: 0, total: 0 };
+const EMPTY: CartDTO = { lines: [], packs: [], count: 0, promo: null, subtotal: 0, discount: 0, total: 0 };
 
 export async function findCart(d: DbOrTx, owner: CartOwner) {
   if (owner.userId) {
@@ -107,7 +110,37 @@ export async function buildCartDTO(d: DbOrTx, cartId: string | undefined): Promi
     };
   });
 
-  const subtotal = lines.filter((l) => l.available).reduce((s, l) => s + l.lineTotal, 0);
+  // packs: one line each, priced at the fixed pack price
+  const packRows = await d
+    .select({ line: cartPacks, pack: packs })
+    .from(cartPacks)
+    .innerJoin(packs, eq(packs.id, cartPacks.packId))
+    .where(eq(cartPacks.cartId, cartId))
+    .orderBy(asc(cartPacks.createdAt));
+  const packDtos = await hydratePacks(d, packRows.map((r) => r.pack));
+  const packLines: CartPackLineDTO[] = packRows.map(({ line, pack }) => {
+    const dto = packDtos.find((x) => x.id === pack.id)!;
+    const sellable = pack.status === "active";
+    return {
+      id: line.id,
+      packId: pack.id,
+      slug: pack.slug,
+      title: dto.title,
+      image: dto.image,
+      images: dto.images,
+      items: dto.items.map((i) => ({ slug: i.slug, name: i.name, variantLabel: i.variantLabel, qty: i.qty, image: i.image })),
+      unitPrice: pack.price,
+      originalPrice: dto.originalPrice,
+      qty: line.qty,
+      lineTotal: pack.price * line.qty,
+      available: sellable && dto.maxQty >= line.qty,
+      maxQty: sellable ? dto.maxQty : 0,
+    };
+  });
+
+  const subtotal =
+    lines.filter((l) => l.available).reduce((s, l) => s + l.lineTotal, 0) +
+    packLines.filter((l) => l.available).reduce((s, l) => s + l.lineTotal, 0);
   let promo: CartDTO["promo"] = null;
   let discount = 0;
   if (cart.promotionId) {
@@ -121,7 +154,8 @@ export async function buildCartDTO(d: DbOrTx, cartId: string | undefined): Promi
   }
   return {
     lines,
-    count: lines.reduce((n, l) => n + l.qty, 0),
+    packs: packLines,
+    count: lines.reduce((n, l) => n + l.qty, 0) + packLines.reduce((n, l) => n + l.qty, 0),
     promo,
     subtotal,
     discount,
@@ -154,7 +188,7 @@ export async function addItem(owner: CartOwner, variantId: string, qty: number):
     const v = await sellableVariant(tx, variantId);
     if (v.stock <= 0) throw new AppError("OUT_OF_STOCK", "This option is out of stock");
     const { cart, newGuestToken } = await ensureCart(tx, owner);
-    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(cartItems).where(eq(cartItems.cartId, cart.id));
+    const [{ n }] = await tx.select({ n: sql<number>`(select count(*) from cart_items where cart_id = ${cart.id}) + (select count(*) from cart_packs where cart_id = ${cart.id})` }).from(carts).where(eq(carts.id, cart.id));
     const [line] = await tx
       .select()
       .from(cartItems)
@@ -190,8 +224,52 @@ export async function setItemQty(owner: CartOwner, variantId: string, qty: numbe
   });
 }
 
+async function sellablePack(d: DbOrTx, packId: string) {
+  const [row] = await d.select().from(packs).where(eq(packs.id, packId));
+  if (!row || row.status !== "active") throw new AppError("NOT_FOUND", "Pack not found");
+  const [dto] = await hydratePacks(d, [row]);
+  return dto;
+}
+
+/** Adds qty of a pack (merging with an existing line), capped by the tightest component's stock. */
+export async function addPack(owner: CartOwner, packId: string, qty: number): Promise<Mutation> {
+  const db = await getDb();
+  return db.transaction(async (tx) => {
+    const pack = await sellablePack(tx, packId);
+    if (pack.maxQty <= 0) throw new AppError("OUT_OF_STOCK", "This pack is out of stock");
+    const { cart, newGuestToken } = await ensureCart(tx, owner);
+    const [{ n }] = await tx.select({ n: sql<number>`(select count(*) from cart_items where cart_id = ${cart.id}) + (select count(*) from cart_packs where cart_id = ${cart.id})` }).from(carts).where(eq(carts.id, cart.id));
+    const [line] = await tx.select().from(cartPacks).where(and(eq(cartPacks.cartId, cart.id), eq(cartPacks.packId, packId)));
+    if (!line && n >= MAX_LINES) throw new AppError("CONFLICT", "Cart is full");
+    const target = Math.min(pack.maxQty, (line?.qty ?? 0) + qty);
+    if (line) await tx.update(cartPacks).set({ qty: target }).where(eq(cartPacks.id, line.id));
+    else await tx.insert(cartPacks).values({ cartId: cart.id, packId, qty: target });
+    await tx.update(carts).set({ updatedAt: new Date() }).where(eq(carts.id, cart.id));
+    return { cart: await buildCartDTO(tx, cart.id), newGuestToken };
+  });
+}
+
+/** Sets a pack line's quantity (0 removes it). */
+export async function setPackQty(owner: CartOwner, packId: string, qty: number): Promise<Mutation> {
+  const db = await getDb();
+  return db.transaction(async (tx) => {
+    const cart = await findCart(tx, owner);
+    if (!cart) return { cart: EMPTY };
+    if (qty <= 0) {
+      await tx.delete(cartPacks).where(and(eq(cartPacks.cartId, cart.id), eq(cartPacks.packId, packId)));
+    } else {
+      const pack = await sellablePack(tx, packId);
+      const target = Math.max(1, Math.min(qty, MAX_LINE_QTY, Math.max(pack.maxQty, 1)));
+      await tx.update(cartPacks).set({ qty: target }).where(and(eq(cartPacks.cartId, cart.id), eq(cartPacks.packId, packId)));
+    }
+    await tx.update(carts).set({ updatedAt: new Date() }).where(eq(carts.id, cart.id));
+    return { cart: await buildCartDTO(tx, cart.id) };
+  });
+}
+
 export async function clearCart(d: DbOrTx, cartId: string) {
   await d.delete(cartItems).where(eq(cartItems.cartId, cartId));
+  await d.delete(cartPacks).where(eq(cartPacks.cartId, cartId));
   await d.update(carts).set({ promotionId: null, updatedAt: new Date() }).where(eq(carts.id, cartId));
 }
 
@@ -236,6 +314,15 @@ export async function mergeGuestCart(guestToken: string, userId: string): Promis
       const qty = Math.min(MAX_LINE_QTY, v.stock, (existing?.qty ?? 0) + gl.qty);
       if (existing) await tx.update(cartItems).set({ qty }).where(eq(cartItems.id, existing.id));
       else await tx.insert(cartItems).values({ cartId: userCart.id, variantId: gl.variantId, qty });
+    }
+    const guestPacks = await tx.select().from(cartPacks).where(eq(cartPacks.cartId, guest.id));
+    for (const gp of guestPacks) {
+      const [pack] = await hydratePacks(tx, await tx.select().from(packs).where(and(eq(packs.id, gp.packId), eq(packs.status, "active"))));
+      if (!pack || pack.maxQty <= 0) continue;
+      const [existing] = await tx.select().from(cartPacks).where(and(eq(cartPacks.cartId, userCart.id), eq(cartPacks.packId, gp.packId)));
+      const qty = Math.min(pack.maxQty, (existing?.qty ?? 0) + gp.qty);
+      if (existing) await tx.update(cartPacks).set({ qty }).where(eq(cartPacks.id, existing.id));
+      else await tx.insert(cartPacks).values({ cartId: userCart.id, packId: gp.packId, qty });
     }
     if (!userCart.promotionId && guest.promotionId) {
       await tx.update(carts).set({ promotionId: guest.promotionId }).where(eq(carts.id, userCart.id));

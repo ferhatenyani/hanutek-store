@@ -205,6 +205,8 @@ const entityHref = (a: AuditRow) => {
       return `/admin/orders/${a.entityId}`;
     case "product":
       return `/admin/products/${a.entityId}`;
+    case "pack":
+      return `/admin/packs/${a.entityId}`;
     case "user":
       return `/admin/customers/${a.entityId}`;
     case "promotion":
@@ -494,6 +496,7 @@ function AccountSettings() {
 const ENTITY_LABEL: Record<string, string> = {
   order: "Commande",
   product: "Produit",
+  pack: "Pack",
   category: "Catégorie",
   promotion: "Code promo",
   review: "Avis",

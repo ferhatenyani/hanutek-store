@@ -57,3 +57,14 @@ export function invalidateCatalog(slug?: string) {
     /* not inside a Next.js request scope */
   }
 }
+
+/** Packs show on the home page, /products?view=packs, /packs/[slug] and product pages (packs containing them). */
+export function invalidatePacks(slug?: string) {
+  invalidateCatalog();
+  try {
+    revalidatePath("/packs");
+    if (slug) revalidatePath(`/packs/${slug}`);
+  } catch {
+    /* not inside a Next.js request scope */
+  }
+}

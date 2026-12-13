@@ -355,6 +355,87 @@ export const cartItems = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------- packs
+
+/**
+ * A pack bundles specific variants at one fixed price. It is a cart-level
+ * concept only: at checkout it is expanded into ordinary order lines (one per
+ * component) so stock, finance, courier and Meta keep working per variant.
+ */
+export const packs = pgTable(
+  "packs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull(),
+    status: productStatusEnum("status").notNull().default("draft"),
+    isFeatured: boolean("is_featured").notNull().default(false),
+    position: integer("position").notNull().default(0),
+    /** Fixed price of one pack (DZD). */
+    price: integer("price").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("packs_slug_uq").on(t.slug),
+    index("packs_status_idx").on(t.status, t.position),
+    check("packs_price_pos", sql`${t.price} >= 0`),
+  ],
+);
+
+export const packTranslations = pgTable(
+  "pack_translations",
+  {
+    packId: uuid("pack_id")
+      .notNull()
+      .references(() => packs.id, { onDelete: "cascade" }),
+    locale: localeEnum("locale").notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+  },
+  (t) => [primaryKey({ columns: [t.packId, t.locale] })],
+);
+
+export const packItems = pgTable(
+  "pack_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    packId: uuid("pack_id")
+      .notNull()
+      .references(() => packs.id, { onDelete: "cascade" }),
+    variantId: uuid("variant_id")
+      .notNull()
+      .references(() => productVariants.id, { onDelete: "restrict" }),
+    /** Units of this variant in ONE pack. */
+    qty: integer("qty").notNull().default(1),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex("pack_items_pack_variant_uq").on(t.packId, t.variantId),
+    index("pack_items_variant_idx").on(t.variantId),
+    check("pack_items_qty_range", sql`${t.qty} between 1 and 20`),
+  ],
+);
+
+export const cartPacks = pgTable(
+  "cart_packs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    cartId: uuid("cart_id")
+      .notNull()
+      .references(() => carts.id, { onDelete: "cascade" }),
+    packId: uuid("pack_id")
+      .notNull()
+      .references(() => packs.id, { onDelete: "cascade" }),
+    qty: integer("qty").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("cart_packs_cart_pack_uq").on(t.cartId, t.packId),
+    check("cart_packs_qty_range", sql`${t.qty} between 1 and 10`),
+  ],
+);
+
 export const favorites = pgTable(
   "favorites",
   {
@@ -459,6 +540,12 @@ export const orderItems = pgTable(
     unitPrice: integer("unit_price").notNull(),
     qty: integer("qty").notNull(),
     lineTotal: integer("line_total").notNull(),
+    /** Set when this line came from a pack (the pack is expanded into component lines at checkout). */
+    packId: uuid("pack_id").references(() => packs.id, { onDelete: "set null" }),
+    packSlug: text("pack_slug"),
+    packName: jsonb("pack_name").$type<LocalizedText | null>(),
+    /** How many packs were bought (identical on every line of that pack). */
+    packQty: integer("pack_qty"),
   },
   (t) => [index("order_items_order_idx").on(t.orderId), index("order_items_product_idx").on(t.productId)],
 );

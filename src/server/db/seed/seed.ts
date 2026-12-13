@@ -6,6 +6,9 @@ import {
   categories,
   categoryTranslations,
   inventoryMovements,
+  packItems,
+  packTranslations,
+  packs,
   productImages,
   productTranslations,
   productVariants,
@@ -37,6 +40,29 @@ const CATEGORY_COPY: Record<string, { fr: { name: string; short: string; tagline
 };
 
 const STOCK_PER_VARIANT = 25;
+
+/** Demo packs: component products (first option of each) bundled at ~12% off. */
+const PACKS: { slug: string; featured?: boolean; products: string[]; fr: { title: string; description: string }; ar: { title: string; description: string } }[] = [
+  {
+    slug: "pack-securite-route",
+    featured: true,
+    products: ["roadeye-dual-dash-cam", "reverseview-pro-kit"],
+    fr: { title: "Pack Sécurité Route", description: "Dashcam double objectif et caméra de recul : tout voir devant et derrière, à prix réduit." },
+    ar: { title: "باقة أمان الطريق", description: "كاميرا أمامية وخلفية مع كاميرا رجوع: رؤية كاملة للطريق بسعر مخفّض." },
+  },
+  {
+    slug: "pack-entretien-complet",
+    products: ["airvac-2in1-cordless", "snowfoam-cannon-lance"],
+    fr: { title: "Pack Entretien Complet", description: "Aspirateur sans fil et canon à mousse : l’intérieur et l’extérieur impeccables." },
+    ar: { title: "باقة العناية الكاملة", description: "مكنسة لاسلكية ومسدس رغوة: تنظيف الداخل والخارج بسهولة." },
+  },
+  {
+    slug: "pack-confort-cabine",
+    products: ["gripdash-phone-mount", "cargofold-trunk-organizer", "tactical-seatback-panel"],
+    fr: { title: "Pack Confort Cabine", description: "Support téléphone, organisateur de coffre et panneau de siège : un habitacle rangé." },
+    ar: { title: "باقة راحة المقصورة", description: "حامل هاتف ومنظّم صندوق ولوحة مقعد: مقصورة مرتّبة." },
+  },
+];
 
 /**
  * Idempotent catalogue seed (safe to re-run: existing slugs are skipped).
@@ -134,6 +160,34 @@ export async function seed(db: Db, opts: { adminEmail?: string; adminPassword?: 
           min_price = (select min(price) from product_variants v where v.product_id = p.id and v.is_active),
           on_sale = exists (select 1 from product_variants v where v.product_id = p.id and v.compare_at_price > v.price)
         where p.id = ${row.id}`);
+    }
+
+    // Demo packs (skipped when a component product is missing or the pack already exists).
+    for (const [i, pk] of PACKS.entries()) {
+      const [existing] = await tx.select({ id: packs.id }).from(packs).where(eq(packs.slug, pk.slug));
+      if (existing) continue;
+      const comps: { variantId: string; price: number }[] = [];
+      for (const slug of pk.products) {
+        const [v] = await tx
+          .select({ id: productVariants.id, price: productVariants.price })
+          .from(productVariants)
+          .innerJoin(products, eq(products.id, productVariants.productId))
+          .where(eq(products.slug, slug))
+          .orderBy(productVariants.position)
+          .limit(1);
+        if (v) comps.push({ variantId: v.id, price: v.price });
+      }
+      if (comps.length !== pk.products.length) continue;
+      const list = comps.reduce((a, c) => a + c.price, 0);
+      const [row] = await tx
+        .insert(packs)
+        .values({ slug: pk.slug, status: "active", isFeatured: pk.featured ?? false, position: i, price: Math.round((list * 0.88) / 100) * 100 })
+        .returning({ id: packs.id });
+      await tx.insert(packTranslations).values([
+        { packId: row.id, locale: "fr", ...pk.fr },
+        { packId: row.id, locale: "ar", ...pk.ar },
+      ]);
+      await tx.insert(packItems).values(comps.map((c, position) => ({ packId: row.id, variantId: c.variantId, qty: 1, position })));
     }
 
     const inserted = await tx

@@ -4,10 +4,14 @@ import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from 
 import { getDb, type DbOrTx, type Tx } from "../db/client";
 import {
   cartItems,
+  cartPacks,
   inventoryMovements,
   orderEvents,
   orderItems,
   orders,
+  packItems,
+  packTranslations,
+  packs,
   productImages,
   productVariants,
   products,
@@ -25,6 +29,7 @@ import { clearCart, findCart, type CartOwner } from "./cart";
 import { upsertDefaultAddress } from "./accounts";
 import { computeDiscount, ineligibility } from "./promotions";
 import { likeEscape } from "./catalog";
+import { allocatePackPrice } from "./packs";
 import { snapshotOrderCosts } from "../finance/costs";
 import { refreshSettlementStatus } from "../finance/settlement";
 import { ORDER_STATUS, PAYMENT_STATUS } from "@/admin/lib/labels-fr";
@@ -104,7 +109,7 @@ type OrderRow = typeof orders.$inferSelect;
 
 async function toOrderDTO(d: DbOrTx, o: OrderRow): Promise<OrderDTO> {
   const [items, events] = await Promise.all([
-    d.select().from(orderItems).where(eq(orderItems.orderId, o.id)).orderBy(asc(orderItems.productName), asc(orderItems.id)),
+    d.select().from(orderItems).where(eq(orderItems.orderId, o.id)).orderBy(sql`${orderItems.packSlug} asc nulls first`, asc(orderItems.productName), asc(orderItems.id)),
     d
       .select({ status: orderEvents.status, createdAt: orderEvents.createdAt })
       .from(orderEvents)
@@ -124,6 +129,7 @@ async function toOrderDTO(d: DbOrTx, o: OrderRow): Promise<OrderDTO> {
       unitPrice: i.unitPrice,
       qty: i.qty,
       lineTotal: i.lineTotal,
+      pack: i.packId || i.packName ? { slug: i.packSlug ?? "", name: i.packName ?? { fr: "Pack", ar: "Pack" }, qty: i.packQty ?? 1 } : null,
     })),
     subtotal: o.subtotal,
     discount: o.discount,
@@ -195,10 +201,33 @@ export async function placeOrder(owner: CartOwner, input: PlaceOrderInput, track
     const cart = cartRow ? await findCart(tx, owner) : undefined;
     if (!cart) throw new AppError("CART_EMPTY", "Your cart is empty");
     const lines = await tx.select().from(cartItems).where(eq(cartItems.cartId, cart.id)).orderBy(asc(cartItems.variantId));
-    if (lines.length === 0) throw new AppError("CART_EMPTY", "Your cart is empty");
+    const packLines = await tx
+      .select({ qty: cartPacks.qty, pack: packs })
+      .from(cartPacks)
+      .innerJoin(packs, eq(packs.id, cartPacks.packId))
+      .where(eq(cartPacks.cartId, cart.id))
+      .orderBy(asc(cartPacks.createdAt));
+    if (lines.length === 0 && packLines.length === 0) throw new AppError("CART_EMPTY", "Your cart is empty");
+    if (packLines.some((p) => p.pack.status !== "active")) {
+      throw new AppError("OUT_OF_STOCK", "Some items are no longer available in the requested quantity", { lines: [] });
+    }
+    // Pack components (one pack = a fixed list of variants × qty).
+    const comps = packLines.length
+      ? await tx
+          .select({ packId: packItems.packId, variantId: packItems.variantId, qty: packItems.qty })
+          .from(packItems)
+          .where(inArray(packItems.packId, packLines.map((p) => p.pack.id)))
+          .orderBy(asc(packItems.position), asc(packItems.id))
+      : [];
+    // Total units needed per variant: standalone lines + pack components × packs bought.
+    const demand = new Map<string, number>();
+    for (const l of lines) demand.set(l.variantId, (demand.get(l.variantId) ?? 0) + l.qty);
+    for (const pl of packLines) {
+      for (const c of comps.filter((x) => x.packId === pl.pack.id)) demand.set(c.variantId, (demand.get(c.variantId) ?? 0) + c.qty * pl.qty);
+    }
 
     // Lock the variant rows (stable order avoids deadlocks between concurrent checkouts).
-    const variantIds = lines.map((l) => l.variantId);
+    const variantIds = [...demand.keys()];
     const variants = await tx
       .select({
         id: productVariants.id,
@@ -219,15 +248,17 @@ export async function placeOrder(owner: CartOwner, input: PlaceOrderInput, track
       .for("update", { of: productVariants });
 
     const problems: { variantId: string; available: number }[] = [];
-    for (const l of lines) {
-      const v = variants.find((x) => x.id === l.variantId);
-      if (!v || !v.active || v.status !== "active" || v.stock < l.qty) {
-        problems.push({ variantId: l.variantId, available: v && v.active && v.status === "active" ? v.stock : 0 });
+    for (const [variantId, need] of demand) {
+      const v = variants.find((x) => x.id === variantId);
+      if (!v || !v.active || v.status !== "active" || v.stock < need) {
+        problems.push({ variantId, available: v && v.active && v.status === "active" ? v.stock : 0 });
       }
     }
     if (problems.length) throw new AppError("OUT_OF_STOCK", "Some items are no longer available in the requested quantity", { lines: problems });
 
-    const subtotal = lines.reduce((s, l) => s + variants.find((v) => v.id === l.variantId)!.price * l.qty, 0);
+    const subtotal =
+      lines.reduce((s, l) => s + variants.find((v) => v.id === l.variantId)!.price * l.qty, 0) +
+      packLines.reduce((s, p) => s + p.pack.price * p.qty, 0);
 
     // Promotion: re-validated at checkout with the phone number (per-customer limits for guests).
     let discount = 0;
@@ -271,36 +302,64 @@ export async function placeOrder(owner: CartOwner, input: PlaceOrderInput, track
       .returning();
     if (!owner.userId) await tx.update(orders).set({ guestAccessHash: sha256(guestAccessKey(order.id)) }).where(eq(orders.id, order.id));
 
-    await tx.insert(orderItems).values(
-      lines.map((l) => {
-        const v = variants.find((x) => x.id === l.variantId)!;
-        const vl = labels.filter((x) => x.variantId === v.id);
-        const fr = vl.find((x) => x.locale === "fr")?.label ?? v.code;
+    const lineBase = (v: (typeof variants)[number]) => {
+      const vl = labels.filter((x) => x.variantId === v.id);
+      const fr = vl.find((x) => x.locale === "fr")?.label ?? v.code;
+      return {
+        orderId: order.id,
+        productId: v.productId,
+        variantId: v.id,
+        productSlug: v.slug,
+        productName: v.name,
+        variantLabel: { fr, ar: vl.find((x) => x.locale === "ar")?.label ?? fr },
+        sku: v.sku,
+        image: images.find((i) => i.productId === v.productId)?.url ?? "/products/p1.jpg",
+      };
+    };
+    // A pack becomes one ordinary line per component. The pack price is spread over the
+    // components (proportionally to their list prices) so line totals add up exactly to
+    // what the customer pays and finance / Meta / courier keep seeing plain variant lines.
+    const packTitles = packLines.length
+      ? await tx.select().from(packTranslations).where(inArray(packTranslations.packId, packLines.map((p) => p.pack.id)))
+      : [];
+    const packRows = packLines.flatMap((pl) => {
+      const mine = comps.filter((c) => c.packId === pl.pack.id);
+      const list = mine.map((c) => variants.find((v) => v.id === c.variantId)!.price * c.qty);
+      const alloc = allocatePackPrice(pl.pack.price, list);
+      const fr = packTitles.find((t) => t.packId === pl.pack.id && t.locale === "fr")?.title ?? pl.pack.slug;
+      const ar = packTitles.find((t) => t.packId === pl.pack.id && t.locale === "ar")?.title || fr;
+      return mine.map((c, i) => {
+        const qty = c.qty * pl.qty;
+        const lineTotal = alloc[i] * pl.qty;
         return {
-          orderId: order.id,
-          productId: v.productId,
-          variantId: v.id,
-          productSlug: v.slug,
-          productName: v.name,
-          variantLabel: { fr, ar: vl.find((x) => x.locale === "ar")?.label ?? fr },
-          sku: v.sku,
-          image: images.find((i) => i.productId === v.productId)?.url ?? "/products/p1.jpg",
-          unitPrice: v.price,
-          qty: l.qty,
-          lineTotal: v.price * l.qty,
+          ...lineBase(variants.find((v) => v.id === c.variantId)!),
+          unitPrice: Math.round(lineTotal / qty),
+          qty,
+          lineTotal,
+          packId: pl.pack.id,
+          packSlug: pl.pack.slug,
+          packName: { fr, ar },
+          packQty: pl.qty,
         };
+      });
+    });
+    await tx.insert(orderItems).values([
+      ...lines.map((l) => {
+        const v = variants.find((x) => x.id === l.variantId)!;
+        return { ...lineBase(v), unitPrice: v.price, qty: l.qty, lineTotal: v.price * l.qty };
       }),
-    );
+      ...packRows,
+    ]);
 
     // Decrement stock; the WHERE guard makes overselling impossible even without the row lock.
-    for (const l of lines) {
+    for (const [variantId, need] of [...demand].sort((a, b) => a[0].localeCompare(b[0]))) {
       const [after] = await tx
         .update(productVariants)
-        .set({ stock: sql`${productVariants.stock} - ${l.qty}` })
-        .where(and(eq(productVariants.id, l.variantId), gte(productVariants.stock, l.qty)))
+        .set({ stock: sql`${productVariants.stock} - ${need}` })
+        .where(and(eq(productVariants.id, variantId), gte(productVariants.stock, need)))
         .returning({ stock: productVariants.stock });
       if (!after) throw new AppError("OUT_OF_STOCK", "Some items are no longer available in the requested quantity");
-      await tx.insert(inventoryMovements).values({ variantId: l.variantId, delta: -l.qty, stockAfter: after.stock, reason: "order", orderId: order.id });
+      await tx.insert(inventoryMovements).values({ variantId, delta: -need, stockAfter: after.stock, reason: "order", orderId: order.id });
     }
 
     if (promo) {
@@ -673,7 +732,7 @@ export async function adminGetOrder(number: string) {
       .select({ id: orderItems.id, productId: orderItems.productId, variantId: orderItems.variantId, sku: orderItems.sku, productSlug: orderItems.productSlug })
       .from(orderItems)
       .where(eq(orderItems.orderId, o.id))
-      .orderBy(asc(orderItems.productName), asc(orderItems.id)),
+      .orderBy(sql`${orderItems.packSlug} asc nulls first`, asc(orderItems.productName), asc(orderItems.id)),
     o.userId
       ? db
           .select({

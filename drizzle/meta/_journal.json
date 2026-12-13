@@ -36,6 +36,13 @@
       "when": 1795961105799,
       "tag": "0004_meta_courier_finance_core",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797174662922,
+      "tag": "0005_packs",
+      "breakpoints": true
     }
   ]
 }

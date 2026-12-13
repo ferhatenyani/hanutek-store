@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
-import { Check, CheckCircle2, ChevronRight, Clock, Loader2, MapPin, PackageCheck, PackageX, Truck } from "lucide-react";
+import { Boxes, Check, CheckCircle2, ChevronRight, Clock, Loader2, MapPin, PackageCheck, PackageX, Truck } from "lucide-react";
 import { useStore, guestOrderKey, rememberGuestOrder } from "@/lib/store";
 import { api, ApiError } from "@/lib/api";
 import type { OrderDTO, OrderStage, TrackingStep } from "@/lib/api-types";
@@ -23,7 +23,7 @@ export function OrderView() {
   const number = String(useParams().id ?? "").toUpperCase();
   const search = useSearchParams();
   const { user, ready } = useStore();
-  const { m, locale, price } = useI18n();
+  const { t, m, locale, price } = useI18n();
   const toast = useToast();
   const justConfirmed = search.get("confirmed") === "1";
   const [order, setOrder] = useState<OrderDTO | null>(null);
@@ -221,7 +221,14 @@ export function OrderView() {
           <h2 className="font-display text-lg font-semibold">{m.order.items}</h2>
           <ul className="mt-4 divide-y divide-line">
             {order.items.map((it, i) => (
-              <li key={`${it.slug}-${i}`} className="flex items-center gap-4 py-3.5">
+              <Fragment key={`${it.slug}-${i}`}>
+              {it.pack && order.items[i - 1]?.pack?.slug !== it.pack.slug && (
+                <li className="flex items-center gap-2 pb-1 pt-4 text-xs font-semibold uppercase tracking-[0.1em] text-accent-ink rtl:tracking-normal" data-testid="order-pack-header">
+                  <Boxes size={13} aria-hidden /> {t("packs.fromPack", { name: tr(it.pack.name, locale) })}
+                  {it.pack.qty > 1 && <span dir="ltr" className="num font-mono">× {it.pack.qty}</span>}
+                </li>
+              )}
+              <li className={`flex items-center gap-4 py-3.5 ${it.pack ? "ps-3" : ""}`}>
                 <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-line">
                   <Image src={it.image} alt="" fill sizes="56px" className="object-cover" />
                 </span>
@@ -235,6 +242,7 @@ export function OrderView() {
                 </div>
                 <span className="num text-sm font-semibold tabular-nums">{price(it.lineTotal)}</span>
               </li>
+              </Fragment>
             ))}
           </ul>
           <dl className="mt-4 space-y-2 border-t border-line pt-4 text-sm">

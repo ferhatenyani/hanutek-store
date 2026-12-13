@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { buttonClasses, QtyStepper } from "@/components/ui/primitives";
 import { Sheet } from "@/components/ui/sheet";
 import { CartPromo } from "@/components/cart-promo";
+import { CartPackRow } from "@/components/cart-pack-row";
 import { CheckoutForm } from "@/components/checkout-form";
 import { useMediaQuery } from "@/lib/use-media-query";
 
@@ -76,7 +77,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const side = isDesktop ? (isRTL ? "left" : "right") : "bottom";
   const fullScreen = expanded && !isDesktop;
   const collapse = () => setExpanded(false);
-  const hasLines = cart.lines.length > 0;
+  const hasLines = cart.lines.length + cart.packs.length > 0;
 
   useEffect(() => {
     const el = sheetFormRef.current;
@@ -183,7 +184,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
           </button>
         </div>
 
-        {lines.length === 0 ? (
+        {!hasLines ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
             <span className="grid h-16 w-16 place-items-center rounded-full bg-accent-soft text-accent-ink">
               <ShoppingBag size={26} />
@@ -207,6 +208,11 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
             </div>
 
             <div className="flex-1 overflow-y-auto px-5">
+              {cart.packs.map((pk) => (
+                <ul key={pk.packId} className="list-none">
+                  <CartPackRow line={pk} compact onNavigate={closeForNav} />
+                </ul>
+              ))}
               {lines.map(lineRow)}
 
               {fullScreen && (

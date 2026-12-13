@@ -85,6 +85,13 @@ export const pageQuery = z.object({ page, pageSize: pageSize(50, 10) });
 
 export const addItemSchema = z.object({ variantId: uuid, qty: z.number().int().min(1).max(10).default(1) });
 export const setQtySchema = z.object({ qty: z.number().int().min(0).max(10) });
+export const addPackSchema = z.object({ packId: uuid, qty: z.number().int().min(1).max(10).default(1) });
+export const packListQuery = z.object({
+  q: text(100).optional(),
+  sort: z.enum(["featured", "price-asc", "price-desc", "newest", "name"]).default("featured"),
+  page,
+  pageSize: pageSize(48, 24),
+});
 export const promoSchema = z.object({ code: z.string().trim().min(1).max(40).regex(/^[A-Za-z0-9_-]+$/, "invalid_code") });
 export const favoritesMergeSchema = z.object({ slugs: z.array(slug).max(200) });
 
@@ -179,6 +186,41 @@ export const productBulkSchema = z.object({
       isNew: z.boolean().optional(),
       categorySlug: slug.optional(),
     })
+    .refine((p) => Object.values(p).some((v) => v !== undefined), { message: "nothing to update" }),
+});
+
+// ------------------------------------------------------------ admin packs
+
+const packCopy = z.object({ title: required(120), description: text(2000).optional() });
+export const packItemSchema = z.object({ variantId: uuid, qty: z.number().int().min(1).max(20).default(1) });
+export const packSchema = z.object({
+  slug,
+  status: productStatus.optional(),
+  isFeatured: z.boolean().optional(),
+  position: z.number().int().min(0).max(100_000).optional(),
+  price: money,
+  translations: z.object({ fr: packCopy, ar: packCopy.optional() }),
+  items: z
+    .array(packItemSchema)
+    .min(1, "required")
+    .max(12)
+    .refine((l) => new Set(l.map((i) => i.variantId)).size === l.length, "duplicate_variant"),
+});
+export const packPatchSchema = packSchema.partial().extend({
+  expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
+});
+export const adminPackQuery = z.object({
+  search: text(100).optional(),
+  status: productStatus.optional(),
+  sort: z.enum(["updated", "created", "name", "price", "sold"]).optional(),
+  dir: sortDir,
+  page,
+  pageSize: pageSize(100, 25),
+});
+export const packBulkSchema = z.object({
+  ids: idList,
+  patch: z
+    .object({ status: productStatus.optional(), isFeatured: z.boolean().optional() })
     .refine((p) => Object.values(p).some((v) => v !== undefined), { message: "nothing to update" }),
 });
 

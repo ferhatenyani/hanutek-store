@@ -56,7 +56,7 @@ export interface OrderDetail {
   placedAt: string;
   status: OrderStatus;
   stage: OrderStage;
-  items: { slug: string; name: string; variant: Localized; image: string; unitPrice: number; qty: number; lineTotal: number; id: string; productId: string | null; variantId: string | null; sku: string }[];
+  items: { slug: string; name: string; variant: Localized; image: string; unitPrice: number; qty: number; lineTotal: number; id: string; productId: string | null; variantId: string | null; sku: string; pack?: { slug: string; name: Localized; qty: number } | null }[];
   subtotal: number;
   discount: number;
   shippingFee: number;
@@ -313,4 +313,59 @@ export interface Subscriber {
   locale: "fr" | "ar";
   unsubscribedAt: string | null;
   createdAt: string;
+}
+
+export interface PackRow {
+  id: string;
+  slug: string;
+  title: string;
+  status: "draft" | "active" | "archived";
+  isFeatured: boolean;
+  price: number;
+  originalPrice: number;
+  savingsPct: number;
+  itemCount: number;
+  /** packs purchasable right now (tightest component) */
+  available: number;
+  /** active but not purchasable (a component is sold out / archived) */
+  broken: boolean;
+  image: string;
+  images: string[];
+  sold: number;
+  revenue: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PackAdminItem {
+  variantId: string;
+  sku: string;
+  qty: number;
+  unitPrice: number;
+  stock: number;
+  isActive: boolean;
+  productId: string;
+  productName: string;
+  productSlug: string;
+  productStatus: "draft" | "active" | "archived";
+  label: string;
+  image: string | null;
+}
+
+export interface PackDetail {
+  id: string;
+  slug: string;
+  status: "draft" | "active" | "archived";
+  featured: boolean;
+  position: number;
+  price: number;
+  originalPrice: number;
+  savings: number;
+  savingsPct: number;
+  maxQty: number;
+  sold: number;
+  createdAt: string;
+  updatedAt: string;
+  translations: { fr: { title: string; description: string } | null; ar: { title: string; description: string } | null };
+  adminItems: PackAdminItem[];
 }

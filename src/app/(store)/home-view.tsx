@@ -3,9 +3,10 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import type { ProductDTO } from "@/lib/api-types";
+import type { PackDTO, ProductDTO } from "@/lib/api-types";
 import { useI18n } from "@/i18n";
 import { ProductCard } from "@/components/product-card";
+import { PackCarousel } from "@/components/pack-carousel";
 import { HeroVideo } from "@/components/hero-video";
 import { NavTransition } from "@/components/nav-transition";
 
@@ -55,7 +56,7 @@ function SectionIntro({
   );
 }
 
-export function HomeView({ bestSellers, newArrivals }: { bestSellers: ProductDTO[]; newArrivals: ProductDTO[] }) {
+export function HomeView({ bestSellers, newArrivals, packs }: { bestSellers: ProductDTO[]; newArrivals: ProductDTO[]; packs: PackDTO[] }) {
   const { t, m } = useI18n();
 
   return (
@@ -82,6 +83,21 @@ export function HomeView({ bestSellers, newArrivals }: { bestSellers: ProductDTO
           ))}
         </div>
       </section>
+
+      {/* ---------- Packs ---------- */}
+      {packs.length > 0 && (
+        <section id="packs" className="border-t border-line bg-accent-soft/30">
+          <div className="mx-auto max-w-6xl scroll-mt-24 px-4 py-12 md:px-6 md:py-16">
+            <SectionIntro
+              eyebrow={m.packs.eyebrow}
+              title={m.packs.homeTitle}
+              sub={m.packs.homeSub}
+              action={<ViewAll href="/products?view=packs" />}
+            />
+            <PackCarousel packs={packs} scrollKey="home-packs" />
+          </div>
+        </section>
+      )}
 
       {/* ---------- New arrivals ---------- */}
       <section className="border-t border-line">

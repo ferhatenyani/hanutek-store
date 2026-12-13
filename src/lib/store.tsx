@@ -41,7 +41,7 @@ export type User = UserDTO;
 const FAV_KEY = "hanutek-favorites-v1";
 const LEGACY_KEY = "hanutek-store-v1";
 const GUEST_ORDERS_KEY = "hanutek-guest-orders-v1";
-const EMPTY_CART: CartDTO = { lines: [], count: 0, promo: null, subtotal: 0, discount: 0, total: 0 };
+const EMPTY_CART: CartDTO = { lines: [], packs: [], count: 0, promo: null, subtotal: 0, discount: 0, total: 0 };
 
 export interface CheckoutInput {
   contact: { name: string; phone: string; email?: string | null };
@@ -65,6 +65,9 @@ interface StoreValue {
   addToCart: (variantId: string, qty?: number) => Promise<void>;
   setQty: (variantId: string, qty: number) => void;
   removeItem: (variantId: string) => void;
+  addPackToCart: (packId: string, qty?: number) => Promise<void>;
+  setPackQty: (packId: string, qty: number) => void;
+  removePack: (packId: string) => void;
   applyPromo: (code: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
   removePromo: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
@@ -128,11 +131,14 @@ export function guestOrderKey(number: string): string | null {
 }
 
 /** Local re-pricing for optimistic quantity changes (server response reconciles). */
-function withQty(cart: CartDTO, variantId: string, qty: number): CartDTO {
+function withQty(cart: CartDTO, change: { variantId: string } | { packId: string }, qty: number): CartDTO {
   const lines = cart.lines
-    .map((l) => (l.variantId === variantId ? { ...l, qty, lineTotal: l.unitPrice * qty, available: l.available && qty <= l.maxQty } : l))
+    .map((l) => ("variantId" in change && l.variantId === change.variantId ? { ...l, qty, lineTotal: l.unitPrice * qty, available: l.available && qty <= l.maxQty } : l))
     .filter((l) => l.qty > 0);
-  const subtotal = lines.filter((l) => l.available).reduce((s, l) => s + l.lineTotal, 0);
+  const packs = cart.packs
+    .map((l) => ("packId" in change && l.packId === change.packId ? { ...l, qty, lineTotal: l.unitPrice * qty, available: l.available && qty <= l.maxQty } : l))
+    .filter((l) => l.qty > 0);
+  const subtotal = lines.filter((l) => l.available).reduce((s, l) => s + l.lineTotal, 0) + packs.filter((l) => l.available).reduce((s, l) => s + l.lineTotal, 0);
   // Mirrors the server's computeDiscount; the server response reconciles anyway.
   let discount = 0;
   const p = cart.promo;
@@ -141,7 +147,7 @@ function withQty(cart: CartDTO, variantId: string, qty: number): CartDTO {
     if (p.maxDiscount != null) discount = Math.min(discount, p.maxDiscount);
     discount = Math.max(0, Math.min(discount, subtotal));
   }
-  return { ...cart, lines, subtotal, discount, total: Math.max(0, subtotal - discount), count: lines.reduce((n, l) => n + l.qty, 0) };
+  return { ...cart, lines, packs, subtotal, discount, total: Math.max(0, subtotal - discount), count: lines.reduce((n, l) => n + l.qty, 0) + packs.reduce((n, l) => n + l.qty, 0) };
 }
 
 // ------------------------------------------------------------ provider
@@ -252,7 +258,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const setQty = useCallback(
     (variantId: string, qty: number) => {
       cartSeq.current++;
-      setCart((c) => withQty(c, variantId, Math.max(0, Math.min(10, qty))));
+      setCart((c) => withQty(c, { variantId }, Math.max(0, Math.min(10, qty))));
       const timers = qtyTimers.current;
       clearTimeout(timers.get(variantId));
       timers.set(
@@ -271,6 +277,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const removeItem = useCallback((variantId: string) => setQty(variantId, 0), [setQty]);
+
+  const addPackToCart = useCallback(
+    (packId: string, qty = 1) => cartWrite(() => api<{ cart: CartDTO }>("/cart/packs", { method: "POST", body: { packId, qty } })),
+    [cartWrite],
+  );
+
+  const setPackQty = useCallback(
+    (packId: string, qty: number) => {
+      cartSeq.current++;
+      setCart((c) => withQty(c, { packId }, Math.max(0, Math.min(10, qty))));
+      const key = `pack:${packId}`;
+      const timers = qtyTimers.current;
+      clearTimeout(timers.get(key));
+      timers.set(
+        key,
+        setTimeout(() => {
+          timers.delete(key);
+          void cartWrite(() =>
+            qty <= 0 ? api(`/cart/packs/${packId}`, { method: "DELETE" }) : api(`/cart/packs/${packId}`, { method: "PATCH", body: { qty } }),
+          ).catch(() => undefined);
+        }, 280),
+      );
+    },
+    [cartWrite],
+  );
+
+  const removePack = useCallback((packId: string) => setPackQty(packId, 0), [setPackQty]);
 
   const applyPromo = useCallback(
     async (code: string): Promise<{ ok: true } | { ok: false; reason: string }> => {
@@ -321,11 +354,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const placeOrder = useCallback(
     async (input: CheckoutInput) => {
       // flush pending debounced quantity changes so the server cart matches what the shopper sees
-      for (const [variantId, t] of qtyTimers.current) {
+      for (const [key, t] of qtyTimers.current) {
         clearTimeout(t);
-        qtyTimers.current.delete(variantId);
-        const line = cart.lines.find((l) => l.variantId === variantId);
-        await (line ? api(`/cart/items/${variantId}`, { method: "PATCH", body: { qty: line.qty } }) : api(`/cart/items/${variantId}`, { method: "DELETE" })).catch(() => undefined);
+        qtyTimers.current.delete(key);
+        if (key.startsWith("pack:")) {
+          const packId = key.slice(5);
+          const line = cart.packs.find((l) => l.packId === packId);
+          await (line ? api(`/cart/packs/${packId}`, { method: "PATCH", body: { qty: line.qty } }) : api(`/cart/packs/${packId}`, { method: "DELETE" })).catch(() => undefined);
+          continue;
+        }
+        const line = cart.lines.find((l) => l.variantId === key);
+        await (line ? api(`/cart/items/${key}`, { method: "PATCH", body: { qty: line.qty } }) : api(`/cart/items/${key}`, { method: "DELETE" })).catch(() => undefined);
       }
       const result = await track(api<PlaceOrderResultDTO>("/orders", { method: "POST", body: input }));
       if (result.accessKey) rememberGuestOrder(result.order.number, result.accessKey);
@@ -336,7 +375,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (userRef.current && input.saveAddress) void api<{ user: UserDTO }>("/me").then((r) => setUser(r.user)).catch(() => undefined);
       return result;
     },
-    [cart.lines, track],
+    [cart.lines, cart.packs, track],
   );
 
   const toggleFavorite = useCallback((slug: string) => {
@@ -369,6 +408,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addToCart,
       setQty,
       removeItem,
+      addPackToCart,
+      setPackQty,
+      removePack,
       applyPromo,
       removePromo,
       login,
@@ -380,7 +422,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       isFavorite,
       reloadSession: loadSession,
     }),
-    [ready, user, cart, favorites, features, pending, addToCart, setQty, removeItem, applyPromo, removePromo, login, register, logout, updateProfile, placeOrder, toggleFavorite, isFavorite, loadSession],
+    [ready, user, cart, favorites, features, pending, addToCart, setQty, removeItem, addPackToCart, setPackQty, removePack, applyPromo, removePromo, login, register, logout, updateProfile, placeOrder, toggleFavorite, isFavorite, loadSession],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

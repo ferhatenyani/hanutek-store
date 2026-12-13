@@ -66,6 +66,50 @@ export interface ProductListDTO {
   pageSize: number;
 }
 
+/** One component of a pack: a specific variant and how many units of it ONE pack contains. */
+export interface PackItemDTO {
+  variantId: string;
+  slug: string;
+  name: string;
+  image: string;
+  variantLabel: Localized;
+  qty: number;
+  /** Current standalone price of one unit. */
+  unitPrice: number;
+  /** false when the variant/product is no longer sellable or stock < qty for one pack */
+  available: boolean;
+}
+
+export interface PackDTO {
+  id: string;
+  slug: string;
+  title: Localized;
+  description: Localized;
+  /** Fixed price of one pack. */
+  price: number;
+  /** Sum of the components' current standalone prices. */
+  originalPrice: number;
+  savings: number;
+  savingsPct: number;
+  /** First component image — used for sharing / fallbacks. */
+  image: string;
+  /** Distinct component images, in order (collage). */
+  images: string[];
+  items: PackItemDTO[];
+  featured: boolean;
+  /** Every component is sellable for at least one pack. */
+  inStock: boolean;
+  /** Packs purchasable now (capped at 10 per line); 0 when unavailable. */
+  maxQty: number;
+}
+
+export interface PackListDTO {
+  items: PackDTO[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export type SuggestionDTO =
   | { kind: "category"; slug: string; label: Localized; sub: Localized }
   | { kind: "product"; slug: string; label: string; sub: Localized; price: number; image: string };
@@ -86,6 +130,23 @@ export interface CartLineDTO {
   maxQty: number;
 }
 
+/** A pack in the cart: one line, priced at the pack price; expanded into component lines at checkout. */
+export interface CartPackLineDTO {
+  id: string;
+  packId: string;
+  slug: string;
+  title: Localized;
+  image: string;
+  images: string[];
+  items: { slug: string; name: string; variantLabel: Localized; qty: number; image: string }[];
+  unitPrice: number;
+  originalPrice: number;
+  qty: number;
+  lineTotal: number;
+  available: boolean;
+  maxQty: number;
+}
+
 export interface CartPromoDTO {
   code: string;
   type: "percent" | "fixed";
@@ -98,6 +159,7 @@ export interface CartPromoDTO {
 
 export interface CartDTO {
   lines: CartLineDTO[];
+  packs: CartPackLineDTO[];
   count: number;
   promo: CartPromoDTO | null;
   subtotal: number;
@@ -159,6 +221,8 @@ export interface OrderItemDTO {
   unitPrice: number;
   qty: number;
   lineTotal: number;
+  /** Set when the line came from a pack (packs are expanded into component lines). */
+  pack?: { slug: string; name: Localized; qty: number } | null;
 }
 
 export interface OrderDTO {

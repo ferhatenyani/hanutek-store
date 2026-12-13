@@ -69,13 +69,15 @@ export async function queueBeacon(name: BeaconEvent, eventId: string, tracking: 
     return queue("ViewContent", eventId, tracking, viewer, { currency: "DZD", value: p.price, content_type: "product", content_ids: [p.slug] });
   }
   const cart = input.cart;
-  if (!cart || cart.lines.length === 0) return null;
+  if (!cart || (cart.lines.length === 0 && cart.packs.length === 0)) return null;
+  // packs are reported as their component products (the order stores them as plain variant lines)
+  const packParts = cart.packs.flatMap((p) => p.items.map((i) => ({ id: i.slug, quantity: i.qty * p.qty, item_price: 0 })));
   return queue("InitiateCheckout", eventId, tracking, viewer, {
     currency: "DZD",
     value: Math.max(0, cart.subtotal - cart.discount),
     content_type: "product",
-    content_ids: [...new Set(cart.lines.map((l) => l.slug))],
-    contents: cart.lines.map((l) => ({ id: l.slug, quantity: l.qty, item_price: l.unitPrice })),
-    num_items: cart.lines.reduce((s, l) => s + l.qty, 0),
+    content_ids: [...new Set([...cart.lines.map((l) => l.slug), ...packParts.map((x) => x.id)])],
+    contents: [...cart.lines.map((l) => ({ id: l.slug, quantity: l.qty, item_price: l.unitPrice })), ...packParts],
+    num_items: cart.lines.reduce((s, l) => s + l.qty, 0) + packParts.reduce((s, x) => s + x.quantity, 0),
   });
 }
